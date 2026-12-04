@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:tmjapp/features/friend_ride/data/datasources/friend_driver_remote_datasource.dart';
 import 'package:tmjapp/features/friend_ride/domain/entities/friend_driver.dart';
+import 'package:tmjapp/features/friend_ride/domain/services/friend_phone.dart';
 
 class FriendDriverSearchPage extends StatefulWidget {
   const FriendDriverSearchPage({super.key});
@@ -16,10 +16,6 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
   static const _pink = Color(0xFFC92D7A);
   final _phoneController = TextEditingController();
   final _dataSource = FriendDriverRemoteDataSource();
-  final _phoneMask = MaskTextInputFormatter(
-    mask: '(##) #####-####',
-    filter: {'#': RegExp(r'[0-9]')},
-  );
   FriendDriver? _driver;
   String? _error;
   bool _isSearching = false;
@@ -31,8 +27,9 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
   }
 
   Future<void> _search() async {
-    final phone = _phoneMask.getUnmaskedText();
-    if (phone.length != 11) {
+    if (_isSearching) return;
+    final phone = brazilianFriendPhone(_phoneController.text);
+    if (phone == null) {
       setState(() => _error = 'Informe um telefone com DDD.');
       return;
     }
@@ -116,7 +113,8 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
             TextField(
               controller: _phoneController,
               keyboardType: TextInputType.phone,
-              inputFormatters: <TextInputFormatter>[_phoneMask],
+              readOnly: _isSearching,
+              inputFormatters: [LengthLimitingTextInputFormatter(22)],
               onChanged: (_) => setState(() {
                 _driver = null;
                 _error = null;

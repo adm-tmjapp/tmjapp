@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tmjapp/features/friend_ride/domain/entities/friend_driver.dart';
+import 'package:tmjapp/features/friend_ride/domain/services/friend_phone.dart';
 
 class FriendDriverRemoteDataSource {
   FriendDriverRemoteDataSource({FirebaseFirestore? firestore})
@@ -8,17 +9,16 @@ class FriendDriverRemoteDataSource {
   final FirebaseFirestore _firestore;
 
   Future<FriendDriver?> findActiveDriverByPhone(String phone) async {
-    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length < 10) return null;
+    final local = brazilianFriendPhone(phone);
+    if (local == null) return null;
 
+    final formatted = _formatBrazilianPhone(local);
     final candidates = <String>{
-      digits,
-      if (digits.startsWith('55')) digits.substring(2),
-      if (!digits.startsWith('55')) '55$digits',
-      if (digits.startsWith('55')) '+$digits',
-      if (!digits.startsWith('55')) '+55$digits',
-      _formatBrazilianPhone(digits),
-      _formatBrazilianPhone(digits, includeCountryCode: true),
+      local,
+      '55$local',
+      '+55$local',
+      formatted,
+      '+55 $formatted',
     };
 
     for (final field in const ['phone_number', 'phoneNumber', 'phone']) {
@@ -57,15 +57,12 @@ class FriendDriverRemoteDataSource {
     return text.isEmpty ? null : text;
   }
 
-  String _formatBrazilianPhone(
-    String digits, {
-    bool includeCountryCode = false,
-  }) {
-    final local = digits.startsWith('55') ? digits.substring(2) : digits;
-    if (local.length != 11) return digits;
-    final formatted = '(${local.substring(0, 2)}) '
-        '${local.substring(2, 7)}-${local.substring(7)}';
-    return includeCountryCode ? '+55 $formatted' : formatted;
+  String _formatBrazilianPhone(String local) {
+    final split = local.length - 4;
+    final ddd = local.substring(0, 2);
+    final prefix = local.substring(2, split);
+    final suffix = local.substring(split);
+    return '($ddd) $prefix-$suffix';
   }
 
   /// O app do motorista publica disponibilidade como `availability: ONLINE`.
