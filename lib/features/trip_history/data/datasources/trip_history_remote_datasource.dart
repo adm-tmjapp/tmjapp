@@ -96,6 +96,11 @@ class TripHistoryRemoteDataSource {
     Map<String, dynamic> ride,
     Map<String, dynamic>? driver,
   ) {
+    // O servidor novo informa null quando não há veículo confirmado. Não
+    // substitua esse dado pelo cadastro atual ou pela categoria da corrida.
+    if (ride.containsKey('assigned_vehicle')) {
+      return _usableVehicle(ride['assigned_vehicle']);
+    }
     for (final value in [
       driver?['activeVehicle'],
       driver?['active_vehicle'],
@@ -130,10 +135,6 @@ class TripHistoryRemoteDataSource {
         final activeVehicle = _usableVehicle(vehicle);
         if (activeVehicle != null) return activeVehicle;
       }
-    }
-    for (final vehicle in vehicles) {
-      final usableVehicle = _usableVehicle(vehicle);
-      if (usableVehicle != null) return usableVehicle;
     }
     return null;
   }
@@ -182,7 +183,14 @@ class TripHistoryRemoteDataSource {
 
     final text = [
       valueFor(const ['manufacturer', 'brand', 'make']),
-      valueFor(const ['modelName', 'model_name', 'model', 'name']),
+      valueFor(const [
+        'modelName',
+        'model_name',
+        'model',
+        'vehicle_model',
+        'car_model',
+        'name'
+      ]),
       valueFor(const ['year', 'modelYear', 'model_year']),
       valueFor(const ['color', 'vehicle_color', 'car_color']),
     ].whereType<String>().join(' · ');
@@ -267,8 +275,9 @@ class TripHistoryRemoteDataSource {
   }
 
   String _mapPaymentMethod(String? paymentMethod) {
-    switch ((paymentMethod ?? '').toLowerCase()) {
+    switch ((paymentMethod ?? '').trim().toLowerCase()) {
       case 'cash':
+      case 'dinheiro':
         return 'Dinheiro';
       case 'pix':
         return 'Pix';

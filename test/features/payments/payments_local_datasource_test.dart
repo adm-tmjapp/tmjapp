@@ -54,14 +54,22 @@ void main() {
   });
 
   test('não exibe Pix nem Dinheiro na área de cartões salvos', () async {
-    final client = MockClient((request) async => http.Response(
-          jsonEncode([
-            {'status': 'completed', 'payment_method': 'pix'},
-            {'status': 'completed', 'payment_method': 'cash'},
-            {'status': 'completed', 'payment_method': 'credit_card'},
-          ]),
-          200,
-        ));
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/payments/methods')) {
+        expect(
+            request.url.queryParameters, {'type': 'card', 'status': 'ACTIVE'});
+        return http.Response(jsonEncode({'methods': []}), 200);
+      }
+      expect(request.url.path, '/v2/passenger/rides');
+      return http.Response(
+        jsonEncode([
+          {'status': 'completed', 'payment_method': 'pix'},
+          {'status': 'completed', 'payment_method': 'cash'},
+          {'status': 'completed', 'payment_method': 'credit_card'},
+        ]),
+        200,
+      );
+    });
     final controller = PaymentsController(
       remoteDataSource: PaymentsRemoteDataSource(
         baseApi: BaseApi(baseUrl: 'https://api.tmj.test/', client: client),

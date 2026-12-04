@@ -423,6 +423,11 @@ class RideRequestRemoteDataSource {
     Map<String, dynamic> ride,
     Map<String, dynamic>? driver,
   ) {
+    // O servidor novo informa null quando não há veículo confirmado. Não
+    // substitua esse dado pelo cadastro atual ou pela categoria da corrida.
+    if (ride.containsKey('assigned_vehicle')) {
+      return _usableVehicle(ride['assigned_vehicle']);
+    }
     final candidates = [
       driver?['activeVehicle'],
       driver?['active_vehicle'],
@@ -458,10 +463,6 @@ class RideRequestRemoteDataSource {
         final activeVehicle = _usableVehicle(vehicle);
         if (activeVehicle != null) return activeVehicle;
       }
-    }
-    for (final vehicle in vehicles) {
-      final usableVehicle = _usableVehicle(vehicle);
-      if (usableVehicle != null) return usableVehicle;
     }
     return null;
   }
