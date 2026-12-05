@@ -12,6 +12,7 @@ abstract class AuthRepository {
     required String phone,
     required String password,
     required String confirmPassword,
+    String? inviteCode,
   });
   Future<AuthSession> signIn({
     required String identifier,

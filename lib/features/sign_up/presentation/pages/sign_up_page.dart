@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:tmjapp/app/router/app_router.dart';
+import 'package:tmjapp/api/auth_api.dart';
 import 'package:tmjapp/core/di/auth_module.dart';
 import 'package:tmjapp/features/auth/domain/usecases/sign_up_usecase.dart';
 import 'package:tmjapp/features/auth/presentation/widgets/auth_input_field.dart';
@@ -27,6 +28,8 @@ class _SignUpPageState extends State<SignUpPage> {
     mask: '(##) #####-####',
     filter: {'#': RegExp(r'[0-9]')},
   );
+  final _inviteController = TextEditingController();
+  String? _mode;
   String? _lastErrorMessage;
   bool _hasNavigated = false;
 
@@ -42,6 +45,12 @@ class _SignUpPageState extends State<SignUpPage> {
     _controller = SignUpController(
       signUpUseCase: SignUpUseCase(repository),
     )..addListener(_onStateChanged);
+    _refreshMode();
+  }
+
+  Future<void> _refreshMode() async {
+    final mode = await Authapi().registrationMode();
+    if (mounted) setState(() => _mode = mode);
   }
 
   @override
@@ -49,6 +58,7 @@ class _SignUpPageState extends State<SignUpPage> {
     _controller
       ..removeListener(_onStateChanged)
       ..dispose();
+    _inviteController.dispose();
     _fullNameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
@@ -106,7 +116,15 @@ class _SignUpPageState extends State<SignUpPage> {
       ..updatePhone(_phoneController.text)
       ..updatePassword(_passwordController.text)
       ..updateConfirmPassword(_confirmPasswordController.text);
-    await _controller.signUp();
+    if (_mode == 'paused') return;
+    if (_mode == 'invite_only' && _inviteController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe seu código de convite.')),
+      );
+      return;
+    }
+    await _controller.signUp(inviteCode: _inviteController.text);
+    if (mounted && _controller.state.errorMessage != null) await _refreshMode();
   }
 
   @override
@@ -119,6 +137,9 @@ class _SignUpPageState extends State<SignUpPage> {
           builder: (context, _) {
             return _SignUpContent(
               state: _controller.state,
+              mode: _mode,
+              inviteController: _inviteController,
+              onRefreshMode: _refreshMode,
               fullNameController: _fullNameController,
               emailController: _emailController,
               phoneController: _phoneController,
@@ -158,6 +179,9 @@ class _SignUpPageState extends State<SignUpPage> {
 class _SignUpContent extends StatefulWidget {
   const _SignUpContent({
     required this.state,
+    required this.mode,
+    required this.inviteController,
+    required this.onRefreshMode,
     required this.fullNameController,
     required this.emailController,
     required this.phoneController,
@@ -178,6 +202,9 @@ class _SignUpContent extends StatefulWidget {
   });
 
   final SignUpState state;
+  final String? mode;
+  final TextEditingController inviteController;
+  final VoidCallback onRefreshMode;
   final TextEditingController fullNameController;
   final TextEditingController emailController;
   final TextEditingController phoneController;
@@ -255,6 +282,28 @@ class _SignUpContentState extends State<_SignUpContent> {
             ),
           ),
           const SizedBox(height: 28),
+          if (widget.mode == 'paused') ...[
+            const Text('Novos cadastros estão pausados no momento.'),
+            TextButton(
+                onPressed: widget.onRefreshMode,
+                child: const Text('Consultar novamente')),
+            const SizedBox(height: 12),
+          ] else if (widget.mode != 'open') ...[
+            _FieldLabel(widget.mode == 'invite_only'
+                ? 'Código de convite'
+                : 'Código de convite (se recebeu)'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: widget.inviteController,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.characters,
+              decoration: _fieldDecoration(
+                  hintText: 'Cole seu código',
+                  icon: Icons.confirmation_number_outlined),
+            ),
+            const SizedBox(height: 18),
+          ],
           const _FieldLabel('Nome completo'),
           const SizedBox(height: 10),
           AuthInputField(
@@ -374,7 +423,9 @@ class _SignUpContentState extends State<_SignUpContent> {
                 ],
               ),
               child: ElevatedButton(
-                onPressed: widget.state.isLoading ? null : widget.onSignUp,
+                onPressed: widget.state.isLoading || widget.mode == 'paused'
+                    ? null
+                    : widget.onSignUp,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.transparent,
                   shadowColor: Colors.transparent,

@@ -32,6 +32,22 @@ class Authapi {
     return response.reasonPhrase;
   }
 
+  Future<String?> registrationMode() async {
+    try {
+      final response = await baseApi
+          .get(Uri.parse('v2/auth/registration/passenger'))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body);
+      final mode = body['data']['mode'];
+      return mode == 'open' || mode == 'invite_only' || mode == 'paused'
+          ? mode as String
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ApiResponseModel<ResponseLogin?>> login(
       String password, String identifier) async {
     try {
@@ -243,6 +259,7 @@ class Authapi {
     required String phone,
     required String password,
     required String confirmPassword,
+    String? inviteCode,
   }) async {
     try {
       final normalizedName = name.trim();
@@ -267,6 +284,8 @@ class Authapi {
         "password_confirmation": confirmPassword,
         "phone": normalizedPhone,
         "role": "passenger",
+        if (inviteCode?.trim().isNotEmpty == true)
+          "inviteCode": inviteCode!.trim(),
       };
 
       final response =

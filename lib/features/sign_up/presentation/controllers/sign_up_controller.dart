@@ -25,7 +25,7 @@ class SignUpController extends ChangeNotifier with DisposableChangeNotifier {
   void toggleAcceptedTerms(bool value) =>
       _update(_state.copyWith(acceptedTerms: value, clearErrorMessage: true));
 
-  Future<void> signUp() async {
+  Future<void> signUp({String? inviteCode}) async {
     final validationError = _validate();
     if (validationError != null) {
       _update(_state.copyWith(errorMessage: validationError));
@@ -46,6 +46,7 @@ class SignUpController extends ChangeNotifier with DisposableChangeNotifier {
         phone: _normalizedPhone,
         password: _state.password,
         confirmPassword: _state.confirmPassword,
+        inviteCode: inviteCode,
       );
       if (isDisposed) return;
 
@@ -58,6 +59,7 @@ class SignUpController extends ChangeNotifier with DisposableChangeNotifier {
         ),
       );
     } catch (error) {
+      if (isDisposed) return;
       _update(
         _state.copyWith(
           isLoading: false,
