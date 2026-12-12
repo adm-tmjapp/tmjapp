@@ -38,7 +38,7 @@ class SignInController extends ChangeNotifier with DisposableChangeNotifier {
 
     _state = _state.copyWith(
       identifier: rememberedAuth?.identifier ?? '',
-      password: rememberedAuth?.password ?? '',
+      password: '',
       rememberMe: rememberedAuth?.rememberMe ?? false,
       canUseBiometrics: biometricStatus.canLogin,
       biometricsSupported: biometricStatus.isSupported,
