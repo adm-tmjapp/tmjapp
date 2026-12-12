@@ -37,6 +37,7 @@ import 'package:tmjapp/features/ride_request/domain/usecases/update_ride_route_u
 import 'package:tmjapp/features/ride_request/data/datasources/ride_rating_remote_datasource.dart';
 import 'package:tmjapp/features/ride_request/presentation/controllers/ride_request_controller.dart';
 import 'package:tmjapp/features/ride_request/presentation/controllers/ride_request_state.dart';
+import 'package:tmjapp/features/ride_request/presentation/widgets/ride_tracking_panel.dart';
 import 'package:tmjapp/features/ride_request/presentation/services/ride_background_notification.dart';
 import 'package:tmjapp/features/ride_request/presentation/utils/ride_vehicle_visuals.dart';
 import 'package:tmjapp/features/ride_request/presentation/widgets/ride_confirm_sheet.dart';
@@ -251,7 +252,7 @@ class _RideRequestPageState extends State<RideRequestPage>
       ),
     };
 
-    if (state.hasDriverLocation) {
+    if (state.showsLiveDriverLocation) {
       markers.add(
         Marker(
           markerId: const MarkerId('driver'),
@@ -351,6 +352,7 @@ class _RideRequestPageState extends State<RideRequestPage>
 
   Set<Polyline> _buildPolylines() {
     final points = _controller.state.stage == RideStage.driverAssigned &&
+            _controller.state.showsLiveDriverLocation &&
             _approachRoutePoints.isNotEmpty
         ? _approachRoutePoints
         : _routePoints;
@@ -406,6 +408,7 @@ class _RideRequestPageState extends State<RideRequestPage>
 
   void _centerMap() {
     final points = _controller.state.stage == RideStage.driverAssigned &&
+            _controller.state.showsLiveDriverLocation &&
             _approachRoutePoints.isNotEmpty
         ? _approachRoutePoints
         : _routePoints;
@@ -498,12 +501,12 @@ class _RideRequestPageState extends State<RideRequestPage>
 
   Future<void> _syncApproachRoute() async {
     final state = _controller.state;
-    if (state.stage != RideStage.driverAssigned || !state.hasDriverLocation) {
+    if (state.stage != RideStage.driverAssigned ||
+        !state.showsLiveDriverLocation) {
+      // Invalidate any in-flight route for a position that is no longer live.
+      _lastApproachRouteKey = null;
       if (_approachRoutePoints.isNotEmpty && mounted) {
-        setState(() {
-          _approachRoutePoints = const [];
-          _lastApproachRouteKey = null;
-        });
+        setState(() => _approachRoutePoints = const []);
       }
       return;
     }
@@ -523,11 +526,15 @@ class _RideRequestPageState extends State<RideRequestPage>
         ),
         destination: _origin,
       );
-      if (!mounted) return;
+      if (!mounted ||
+          _lastApproachRouteKey != routeKey ||
+          !_controller.state.showsLiveDriverLocation) {
+        return;
+      }
       setState(() => _approachRoutePoints = route);
       WidgetsBinding.instance.addPostFrameCallback((_) => _centerMap());
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _lastApproachRouteKey != routeKey) return;
       setState(() => _approachRoutePoints = const []);
     }
   }
@@ -610,7 +617,7 @@ class _RideRequestPageState extends State<RideRequestPage>
   }
 
   bool _isDriverArrived(RideRequestState state) {
-    if (!state.hasDriverLocation) return false;
+    if (!state.showsLiveDriverLocation) return false;
 
     final distanceKm = _distanceBetween(
       state.driverLatitude!,
@@ -622,7 +629,7 @@ class _RideRequestPageState extends State<RideRequestPage>
   }
 
   bool _shouldShowDriverArrived(RideRequestState state) {
-    if (!state.hasDriverLocation) return false;
+    if (!state.showsLiveDriverLocation) return false;
     if (state.stage == RideStage.confirming ||
         state.stage == RideStage.searchingDriver) {
       return false;
@@ -1027,6 +1034,7 @@ class _RideRequestPageState extends State<RideRequestPage>
             final selectedProduct = state.selectedProduct;
             final isDriverArrived = _shouldShowDriverArrived(state);
             final isCompleted = state.stage == RideStage.completed;
+            final etaLabel = liveTrackingEtaLabel(state);
 
             return Stack(
               children: [
@@ -1215,119 +1223,120 @@ class _RideRequestPageState extends State<RideRequestPage>
                       child: SafeArea(
                         top: isCompleted,
                         bottom: true,
-                        child: switch (state.stage) {
-                          RideStage.confirming => RideConfirmSheet(
-                              origin: _origin,
-                              destination: _destination,
-                              isLoading:
-                                  state.isLoading || _submitGate.isRunning,
-                              products: state.products,
-                              selectedProductIndex: state.selectedProductIndex,
-                              selectedPaymentMethod:
-                                  state.selectedPaymentMethod,
-                              paymentOptions: state.paymentOptions,
-                              onSelectProduct: _controller.selectProduct,
-                              onSelectPaymentMethod:
-                                  _controller.selectPaymentMethod,
-                              onEditOrigin: _editOrigin,
-                              onEditDestination: _editDestination,
-                              onRequestRide: () => _handleRequestRide(
-                                  state.selectedPaymentMethod),
-                              friendDriverName: widget.args.friendDriverName,
-                            ),
-                          RideStage.driverAssigned => RideDriverAssignedSheet(
-                              etaLabel:
-                                  selectedProduct?.etaLabel ?? 'Chega em 3 min',
-                              driverName: state.driverDisplayName,
-                              driverRating: state.driver?.rating,
-                              driverPhotoUrl: state.driver?.photoUrl,
-                              vehiclePlate: state.vehicle?.licensePlate,
-                              vehicleSummary: state.vehicleDisplayName,
-                              verificationCode: state.verificationCode,
-                              onCall: _callDriver,
-                              onChat: _openDriverChat,
-                              onShare: _shareRide,
-                              onCancel: _handleCancelRide,
-                              canCancel: state.canCancel,
-                              driverArrived: isDriverArrived,
-                              meetingPointAddress: _origin.title,
-                              onConfirmComing: () =>
-                                  _showPendingActionMessage('Estou indo'),
-                            ),
-                          RideStage.rideInProgress => isDriverArrived
-                              ? RideDriverAssignedSheet(
-                                  etaLabel: selectedProduct?.etaLabel ??
-                                      'Chega em 3 min',
-                                  driverName: state.driverDisplayName,
-                                  driverRating: state.driver?.rating,
-                                  driverPhotoUrl: state.driver?.photoUrl,
-                                  vehiclePlate: state.vehicle?.licensePlate,
-                                  vehicleSummary: state.vehicleDisplayName,
-                                  verificationCode: state.verificationCode,
-                                  onCall: _callDriver,
-                                  onChat: _openDriverChat,
-                                  onShare: _shareRide,
-                                  onCancel: _handleCancelRide,
-                                  canCancel: state.canCancel,
-                                  driverArrived: true,
-                                  meetingPointAddress: _origin.title,
-                                  onConfirmComing: () =>
-                                      _showPendingActionMessage('Estou indo'),
-                                )
-                              : RideInProgressSheet(
-                                  etaLabel:
-                                      selectedProduct?.etaLabel ?? '8 min',
-                                  driverName: state.driverDisplayName,
-                                  driverRating: state.driver?.rating,
-                                  driverPhotoUrl: state.driver?.photoUrl,
-                                  vehiclePlate: state.vehicle?.licensePlate,
-                                  vehicleSummary: state.vehicleDisplayName,
-                                  onCall: _callDriver,
-                                  onChat: _openDriverChat,
-                                  onShare: _shareRide,
-                                ),
-                          RideStage.completed => RideFinishedSheet(
-                              originTitle: _origin.title,
-                              destinationTitle: _destination.title,
-                              driverName: state.driverDisplayName,
-                              driverPhotoUrl: state.driver?.photoUrl,
-                              vehicleSummary: state.vehicleDisplayName,
-                              vehiclePlate: state.vehicle?.licensePlate,
-                              finalPrice: state.confirmedFinalAmount,
-                              paymentMethod: state.paymentSummary,
-                              onSubmitRating: state.rideId == null
-                                  ? null
-                                  : (rating) => RideRatingRemoteDataSource()
-                                          .submitDriverRating(
-                                        rideId: state.rideId!,
-                                        rating: rating,
-                                      ),
-                              onFinish: () {
-                                Navigator.of(context)
-                                    .popUntil((route) => route.isFirst);
-                              },
-                              onClearActiveRide: widget.onClearActiveRide,
-                            ),
-                          _ => RideSearchingSheet(
-                              origin: _origin,
-                              destination: _destination,
-                              product: selectedProduct!,
-                              paymentSummary: state.paymentSummary,
-                              statusTitle: state.statusTitle,
-                              statusDescription: state.statusDescription,
-                              driverName: state.driverDisplayName,
-                              driverRating: state.driver?.rating,
-                              vehicleSummary: state.vehicleDisplayName,
-                              plate: state.vehicle?.licensePlate,
-                              hasRealtimeTracking:
-                                  state.realtimeSession != null,
-                              hasDriverLocation: state.hasDriverLocation,
-                              isCancelling: state.isCancelling,
-                              canCancel: state.canCancel,
-                              onSOS: _openSOS,
-                              onCancel: _handleCancelRide,
-                            ),
-                        },
+                        child: RideTrackingPanel(
+                          state: state,
+                          child: switch (state.stage) {
+                            RideStage.confirming => RideConfirmSheet(
+                                origin: _origin,
+                                destination: _destination,
+                                isLoading:
+                                    state.isLoading || _submitGate.isRunning,
+                                products: state.products,
+                                selectedProductIndex: state.selectedProductIndex,
+                                selectedPaymentMethod:
+                                    state.selectedPaymentMethod,
+                                paymentOptions: state.paymentOptions,
+                                onSelectProduct: _controller.selectProduct,
+                                onSelectPaymentMethod:
+                                    _controller.selectPaymentMethod,
+                                onEditOrigin: _editOrigin,
+                                onEditDestination: _editDestination,
+                                onRequestRide: () => _handleRequestRide(
+                                    state.selectedPaymentMethod),
+                                friendDriverName: widget.args.friendDriverName,
+                              ),
+                            RideStage.driverAssigned => RideDriverAssignedSheet(
+                                etaLabel: etaLabel,
+                                driverName: state.driverDisplayName,
+                                driverRating: state.driver?.rating,
+                                driverPhotoUrl: state.driver?.photoUrl,
+                                vehiclePlate: state.vehicle?.licensePlate,
+                                vehicleSummary: state.vehicleDisplayName,
+                                verificationCode: state.verificationCode,
+                                onCall: _callDriver,
+                                onChat: _openDriverChat,
+                                onShare: _shareRide,
+                                onCancel: _handleCancelRide,
+                                canCancel: state.canCancel,
+                                driverArrived: isDriverArrived,
+                                meetingPointAddress: _origin.title,
+                                onConfirmComing: () =>
+                                    _showPendingActionMessage('Estou indo'),
+                              ),
+                            RideStage.rideInProgress => isDriverArrived
+                                ? RideDriverAssignedSheet(
+                                    etaLabel: etaLabel,
+                                    driverName: state.driverDisplayName,
+                                    driverRating: state.driver?.rating,
+                                    driverPhotoUrl: state.driver?.photoUrl,
+                                    vehiclePlate: state.vehicle?.licensePlate,
+                                    vehicleSummary: state.vehicleDisplayName,
+                                    verificationCode: state.verificationCode,
+                                    onCall: _callDriver,
+                                    onChat: _openDriverChat,
+                                    onShare: _shareRide,
+                                    onCancel: _handleCancelRide,
+                                    canCancel: state.canCancel,
+                                    driverArrived: true,
+                                    meetingPointAddress: _origin.title,
+                                    onConfirmComing: () =>
+                                        _showPendingActionMessage('Estou indo'),
+                                  )
+                                : RideInProgressSheet(
+                                    etaLabel: etaLabel,
+                                    driverName: state.driverDisplayName,
+                                    driverRating: state.driver?.rating,
+                                    driverPhotoUrl: state.driver?.photoUrl,
+                                    vehiclePlate: state.vehicle?.licensePlate,
+                                    vehicleSummary: state.vehicleDisplayName,
+                                    onCall: _callDriver,
+                                    onChat: _openDriverChat,
+                                    onShare: _shareRide,
+                                  ),
+                            RideStage.completed => RideFinishedSheet(
+                                originTitle: _origin.title,
+                                destinationTitle: _destination.title,
+                                driverName: state.driverDisplayName,
+                                driverPhotoUrl: state.driver?.photoUrl,
+                                vehicleSummary: state.vehicleDisplayName,
+                                vehiclePlate: state.vehicle?.licensePlate,
+                                finalPrice: state.confirmedFinalAmount,
+                                paymentMethod: state.paymentSummary,
+                                onSubmitRating: state.rideId == null
+                                    ? null
+                                    : (rating) => RideRatingRemoteDataSource()
+                                            .submitDriverRating(
+                                          rideId: state.rideId!,
+                                          rating: rating,
+                                        ),
+                                onFinish: () {
+                                  Navigator.of(context)
+                                      .popUntil((route) => route.isFirst);
+                                },
+                                onClearActiveRide: widget.onClearActiveRide,
+                              ),
+                            _ => RideSearchingSheet(
+                                origin: _origin,
+                                destination: _destination,
+                                product: selectedProduct!,
+                                paymentSummary: state.paymentSummary,
+                                statusTitle: state.statusTitle,
+                                statusDescription: state.statusDescription,
+                                driverName: state.driverDisplayName,
+                                driverRating: state.driver?.rating,
+                                vehicleSummary: state.vehicleDisplayName,
+                                plate: state.vehicle?.licensePlate,
+                                hasRealtimeTracking: !state.isReconnecting &&
+                                    state.realtimeSession != null,
+                                hasDriverLocation:
+                                    state.showsLiveDriverLocation,
+                                isCancelling: state.isCancelling,
+                                canCancel: state.canCancel,
+                                onSOS: _openSOS,
+                                onCancel: _handleCancelRide,
+                              ),
+                          },
+                        ),
                       ),
                     ),
                   ),
