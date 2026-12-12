@@ -18,6 +18,9 @@ class RideRequestState {
     required this.isCancelling,
     required this.rideStatus,
     required this.statusUpdatedAt,
+    this.lastStatusConfirmedAt,
+    this.isReconnecting = false,
+    this.isDriverLocationFresh = false,
     required this.verificationCode,
     required this.driver,
     required this.vehicle,
@@ -63,7 +66,12 @@ class RideRequestState {
   final bool isLoading;
   final bool isCancelling;
   final String? rideStatus;
+  // Version supplied by the server, used only for ordering responses.
   final DateTime? statusUpdatedAt;
+  // Local time when the last status was successfully confirmed.
+  final DateTime? lastStatusConfirmedAt;
+  final bool isReconnecting;
+  final bool isDriverLocationFresh;
   final String? verificationCode;
   final RideDriverSummary? driver;
   final RideVehicleSummary? vehicle;
@@ -118,6 +126,18 @@ class RideRequestState {
 
   bool get hasDriverLocation =>
       driverLatitude != null && driverLongitude != null;
+
+  bool get isTrackingRide =>
+      stage == RideStage.searchingDriver || isTrackingDriver;
+
+  bool get isTrackingDriver =>
+      stage == RideStage.driverAssigned || stage == RideStage.rideInProgress;
+
+  bool get showsLiveDriverLocation =>
+      isTrackingDriver &&
+      !isReconnecting &&
+      hasDriverLocation &&
+      isDriverLocationFresh;
 
   String get paymentSummary {
     if ((paymentMethodLabel ?? '').trim().isNotEmpty) {
@@ -180,6 +200,9 @@ class RideRequestState {
     bool? isCancelling,
     String? rideStatus,
     DateTime? statusUpdatedAt,
+    DateTime? lastStatusConfirmedAt,
+    bool? isReconnecting,
+    bool? isDriverLocationFresh,
     String? verificationCode,
     RideDriverSummary? driver,
     RideVehicleSummary? vehicle,
@@ -213,6 +236,11 @@ class RideRequestState {
       statusUpdatedAt: clearStatusUpdatedAt
           ? null
           : (statusUpdatedAt ?? this.statusUpdatedAt),
+      lastStatusConfirmedAt:
+          lastStatusConfirmedAt ?? this.lastStatusConfirmedAt,
+      isReconnecting: isReconnecting ?? this.isReconnecting,
+      isDriverLocationFresh:
+          isDriverLocationFresh ?? this.isDriverLocationFresh,
       verificationCode: verificationCode ?? this.verificationCode,
       driver: clearDriver ? null : (driver ?? this.driver),
       vehicle: clearVehicle ? null : (vehicle ?? this.vehicle),

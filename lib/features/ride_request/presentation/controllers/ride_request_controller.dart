@@ -34,7 +34,9 @@ class RideRequestController extends ChangeNotifier
     required CancelRideUseCase cancelRideUseCase,
     required UpdateRideRouteUseCase updateRideRouteUseCase,
     PaymentsRemoteDataSource? paymentsRemoteDataSource,
+    DateTime Function()? now,
   })  : _args = args,
+        _now = now ?? DateTime.now,
         _createRideQuoteUseCase = createRideQuoteUseCase,
         _getRidePaymentOptionsUseCase = getRidePaymentOptionsUseCase,
         _checkoutRideUseCase = checkoutRideUseCase,
@@ -58,7 +60,20 @@ class RideRequestController extends ChangeNotifier
   final CancelRideUseCase _cancelRideUseCase;
   final UpdateRideRouteUseCase _updateRideRouteUseCase;
   final PaymentsRemoteDataSource _paymentsRemoteDataSource;
+  final DateTime Function() _now;
+  static const _statusPollInterval = Duration(seconds: 5);
+  static const _readTimeout = Duration(seconds: 8);
+  static const _statusFreshnessLimit = Duration(seconds: 20);
+  // Driver normally publishes every 10 s. Allow several missed samples
+  // without presenting an old point as a live one indefinitely.
+  static const _locationFreshnessLimit = Duration(seconds: 40);
+  static const _allowedLocationClockSkew = Duration(seconds: 5);
+
   Timer? _statusPollingTimer;
+  DateTime? _trackingStartedAt;
+  int _consecutiveStatusFailures = 0;
+  bool _realtimeRequestInFlight = false;
+  bool _latestLocationWasUnverified = false;
   bool _statusRequestInFlight = false;
   bool _checkoutPreparedForPayment = false;
 
@@ -139,11 +154,13 @@ class RideRequestController extends ChangeNotifier
     );
     notifyListeners();
 
-    await _refreshRideDetail(rideId);
-    if (isDisposed) return;
-    await _refreshRideStatus();
-    if (isDisposed || isTerminalRideStatus(_state.rideStatus)) return;
+    if (isTerminalRideStatus(_state.rideStatus)) {
+      await _refreshRideDetail(rideId);
+      if (!isDisposed) notifyListeners();
+      return;
+    }
     _startStatusPolling();
+    await _refreshRideStatus();
   }
 
   void selectProduct(int index) {
@@ -172,9 +189,9 @@ class RideRequestController extends ChangeNotifier
         _state.stage == RideStage.cancelled) {
       return;
     }
-    await _refreshRideStatus();
-    if (isDisposed || isTerminalRideStatus(_state.rideStatus)) return;
     _startStatusPolling();
+    _updateTrackingHealth();
+    await _refreshRideStatus();
   }
 
   Future<void> cancelSearching() async {
@@ -241,12 +258,12 @@ class RideRequestController extends ChangeNotifier
   }
 
   void _startStatusPolling() {
-    _stopStatusPolling();
-    _statusPollingTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => _refreshRideStatus(),
-    );
-    unawaited(_refreshRideStatus());
+    if (_statusPollingTimer != null || !_state.isTrackingRide) return;
+    _trackingStartedAt ??= _now();
+    _statusPollingTimer = Timer.periodic(_statusPollInterval, (_) {
+      _updateTrackingHealth();
+      unawaited(_refreshRideStatus());
+    });
   }
 
   void _stopStatusPolling() {
@@ -254,52 +271,97 @@ class RideRequestController extends ChangeNotifier
     _statusPollingTimer = null;
   }
 
-  Future<void> _refreshRideStatus() async {
-    if (isDisposed || _statusRequestInFlight) return;
-    final rideId = _state.rideId;
-    if (rideId == null || rideId.trim().isEmpty) {
+  void _updateTrackingHealth() {
+    if (isDisposed || !_state.isTrackingRide) return;
+    final now = _now();
+    final lastContact = _state.lastStatusConfirmedAt ?? _trackingStartedAt;
+    final reconnecting = _consecutiveStatusFailures >= 2 ||
+        (lastContact != null &&
+            now.difference(lastContact) >= _statusFreshnessLimit);
+
+    final capturedAt = _state.driverLocationUpdatedAt;
+    final gpsAge = capturedAt == null ? null : now.difference(capturedAt);
+    final locationFresh = !_latestLocationWasUnverified &&
+        _state.hasDriverLocation &&
+        gpsAge != null &&
+        gpsAge >= -_allowedLocationClockSkew &&
+        gpsAge < _locationFreshnessLimit;
+
+    if (_state.isReconnecting == reconnecting &&
+        _state.isDriverLocationFresh == locationFresh) {
       return;
     }
+    _state = _state.copyWith(
+      isReconnecting: reconnecting,
+      isDriverLocationFresh: locationFresh,
+    );
+    notifyListeners();
+  }
+
+  Future<void> _refreshRideStatus() async {
+    if (isDisposed || _statusRequestInFlight || !_state.isTrackingRide) return;
+    final rideId = _state.rideId;
+    if (rideId == null || rideId.trim().isEmpty) return;
 
     _statusRequestInFlight = true;
     try {
-      final snapshot = await _getRideStatusUseCase.execute(rideId);
+      RideStatusSnapshot snapshot;
+      try {
+        snapshot =
+            await _getRideStatusUseCase.execute(rideId).timeout(_readTimeout);
+        if (snapshot.rideId != rideId) throw StateError('Corrida divergente');
+      } catch (_) {
+        if (!isDisposed && _state.rideId == rideId && _state.isTrackingRide) {
+          _consecutiveStatusFailures++;
+          _updateTrackingHealth();
+        }
+        return;
+      }
+
       if (isDisposed ||
           !canApplyRideStatus(
             rideId: _state.rideId,
             currentStatus: _state.rideStatus,
             currentUpdatedAt: _state.statusUpdatedAt,
             incoming: snapshot,
-          )) return;
+          ) ||
+          !_state.isTrackingRide) {
+        return;
+      }
       final nextStage = _resolveStage(snapshot.status);
       final shouldLoadRideDetails = nextStage != RideStage.searchingDriver &&
           (nextStage != RideStage.completed ||
               _state.confirmedFinalAmount == null);
 
+      _consecutiveStatusFailures = 0;
       _state = _state.copyWith(
         stage: nextStage,
         rideStatus: snapshot.status,
         statusUpdatedAt: snapshot.updatedAt,
+        lastStatusConfirmedAt: _now(),
+        isReconnecting: false,
         verificationCode: snapshot.verificationCode,
       );
-
-      if (shouldLoadRideDetails) {
-        await _refreshRideDetail(rideId);
-      }
-
-      if (nextStage == RideStage.driverAssigned ||
-          nextStage == RideStage.rideInProgress) {
-        await _refreshRideEta(rideId);
-        await _ensureRealtimeSession(rideId);
-      }
 
       if (isTerminalRideStatus(snapshot.status)) {
         _stopStatusPolling();
       }
 
+      if (nextStage != RideStage.completed) notifyListeners();
+
+      // Detail and GPS are supplemental. The status feed remains the only
+      // authority for the stage, and their failure does not imply a status loss.
+      await Future.wait([
+        if (shouldLoadRideDetails) _refreshRideDetail(rideId),
+        if (nextStage == RideStage.driverAssigned ||
+            nextStage == RideStage.rideInProgress)
+          _refreshRideEta(rideId),
+      ]);
+      if (isDisposed || _state.rideId != rideId) return;
+
+      _updateTrackingHealth();
       notifyListeners();
-    } catch (_) {
-      // Mantem o fluxo ativo mesmo se uma consulta pontual falhar.
+      if (_state.isTrackingDriver) unawaited(_ensureRealtimeSession(rideId));
     } finally {
       _statusRequestInFlight = false;
     }
@@ -324,12 +386,10 @@ class RideRequestController extends ChangeNotifier
 
   Future<void> _refreshRideDetail(String rideId) async {
     try {
-      final detail = await _getRideDetailUseCase.execute(rideId);
+      final detail =
+          await _getRideDetailUseCase.execute(rideId).timeout(_readTimeout);
       if (isDisposed || _state.rideId != rideId) return;
       _state = _state.copyWith(
-        rideStatus: isTerminalRideStatus(_state.rideStatus)
-            ? _state.rideStatus
-            : detail.status,
         driver: detail.driver,
         vehicle: detail.vehicle,
         paymentMethodLabel: _mapPaymentMethodLabel(detail.paymentMethod),
@@ -342,32 +402,50 @@ class RideRequestController extends ChangeNotifier
 
   Future<void> _refreshRideEta(String rideId) async {
     try {
-      final eta = await _getRideEtaUseCase.execute(rideId);
-      if (isDisposed) return;
+      final eta =
+          await _getRideEtaUseCase.execute(rideId).timeout(_readTimeout);
+      if (isDisposed ||
+          _state.rideId != rideId ||
+          eta.rideId != rideId ||
+          !_state.isTrackingDriver) {
+        return;
+      }
+
+      final capturedAt = eta.capturedAt;
+      final previous = _state.driverLocationUpdatedAt;
+      if (!eta.hasDriverLocation ||
+          capturedAt == null ||
+          capturedAt.difference(_now()) > _allowedLocationClockSkew) {
+        // No verifiable sample: retain the prior point internally, but never
+        // use its stamp to label unchecked coordinates as live.
+        _latestLocationWasUnverified = true;
+        return;
+      }
+      if (previous != null && capturedAt.isBefore(previous)) return;
+      _latestLocationWasUnverified = false;
       _state = _state.copyWith(
-        rideStatus: eta.status,
         driverLatitude: eta.latitude,
         driverLongitude: eta.longitude,
-        driverLocationUpdatedAt: eta.capturedAt,
+        driverLocationUpdatedAt: capturedAt,
       );
     } catch (_) {
-      // ETA é complementar e não deve quebrar a tela.
+      // Keep the last known sample only until its own timestamp goes stale.
     }
   }
 
   Future<void> _ensureRealtimeSession(String rideId) async {
-    if (_state.realtimeSession != null) {
-      return;
-    }
-
+    if (_state.realtimeSession != null || _realtimeRequestInFlight) return;
+    _realtimeRequestInFlight = true;
     try {
       final session = await _issueRideRealtimeTokenUseCase.execute(rideId);
-      if (isDisposed) return;
-      _state = _state.copyWith(
-        realtimeSession: session,
-      );
+      if (isDisposed || _state.rideId != rideId || !_state.isTrackingDriver)
+        return;
+      _state = _state.copyWith(realtimeSession: session);
+      notifyListeners();
     } catch (_) {
-      // O polling continua cobrindo o fluxo enquanto o realtime não estiver ativo.
+      // Independent from status or GPS availability.
+    } finally {
+      _realtimeRequestInFlight = false;
     }
   }
 
@@ -430,6 +508,7 @@ class RideRequestController extends ChangeNotifier
         isLoading: false,
         rideStatus: checkoutResult.status,
         statusUpdatedAt: checkoutResult.updatedAt,
+        lastStatusConfirmedAt: _now(),
         clearErrorMessage: true,
       );
       if (nextStage != RideStage.searchingDriver) {
@@ -438,6 +517,7 @@ class RideRequestController extends ChangeNotifier
       }
       if (isDisposed) return;
       _startStatusPolling();
+      unawaited(_refreshRideStatus());
     } catch (error) {
       _state = _state.copyWith(
         isLoading: false,
