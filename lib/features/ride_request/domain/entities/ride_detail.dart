@@ -9,6 +9,7 @@ class RideDetail {
     required this.vehicle,
     required this.paymentMethod,
     required this.totalAmount,
+    this.confirmedTotalAmount,
   });
 
   final String rideId;
@@ -17,4 +18,5 @@ class RideDetail {
   final RideVehicleSummary? vehicle;
   final String? paymentMethod;
   final double? totalAmount;
+  final double? confirmedTotalAmount;
 }

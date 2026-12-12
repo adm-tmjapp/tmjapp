@@ -1293,8 +1293,7 @@ class _RideRequestPageState extends State<RideRequestPage>
                               driverPhotoUrl: state.driver?.photoUrl,
                               vehicleSummary: state.vehicleDisplayName,
                               vehiclePlate: state.vehicle?.licensePlate,
-                              finalPrice:
-                                  selectedProduct?.estimatedPrice ?? 0.0,
+                              finalPrice: state.confirmedFinalAmount,
                               paymentMethod: state.paymentSummary,
                               onSubmitRating: state.rideId == null
                                   ? null

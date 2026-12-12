@@ -24,7 +24,7 @@ class RideFinishedSheet extends StatefulWidget {
   final String? driverPhotoUrl;
   final String? vehicleSummary;
   final String? vehiclePlate;
-  final double finalPrice;
+  final double? finalPrice;
   final String paymentMethod;
   final VoidCallback onFinish;
   final Future<void> Function(int rating)? onSubmitRating;
@@ -64,6 +64,7 @@ class _RideFinishedSheetState extends State<RideFinishedSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final finalPrice = widget.finalPrice;
     final driverFirstName =
         (widget.driverName ?? 'o motorista').split(' ').first;
     final vehicleInfo = [
@@ -117,7 +118,7 @@ class _RideFinishedSheetState extends State<RideFinishedSheet> {
             child: Column(
               children: [
                 Text(
-                  'VALOR TOTAL PAGO',
+                  'VALOR FINAL DA CORRIDA',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -126,9 +127,12 @@ class _RideFinishedSheetState extends State<RideFinishedSheet> {
                   ),
                 ),
                 Text(
-                  'R\$ ${widget.finalPrice.toStringAsFixed(2).replaceAll('.', ',')}',
+                  finalPrice == null
+                      ? 'Valor aguardando confirmação'
+                      : 'R\$ ${finalPrice.toStringAsFixed(2).replaceAll('.', ',')}',
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 28,
+                    fontSize: finalPrice == null ? 16 : 28,
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFF1E293B),
                   ),
@@ -137,7 +141,7 @@ class _RideFinishedSheetState extends State<RideFinishedSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.check_circle_rounded,
+                    const Icon(Icons.payments_outlined,
                         color: Color(0xFFC92D7A), size: 16),
                     const SizedBox(width: 6),
                     Text(
