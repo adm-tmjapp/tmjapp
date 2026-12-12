@@ -142,7 +142,7 @@ class RideRequestController extends ChangeNotifier
     await _refreshRideDetail(rideId);
     if (isDisposed) return;
     await _refreshRideStatus();
-    if (isDisposed) return;
+    if (isDisposed || isTerminalRideStatus(_state.rideStatus)) return;
     _startStatusPolling();
   }
 
@@ -272,7 +272,9 @@ class RideRequestController extends ChangeNotifier
             incoming: snapshot,
           )) return;
       final nextStage = _resolveStage(snapshot.status);
-      final shouldLoadRideDetails = nextStage != RideStage.searchingDriver;
+      final shouldLoadRideDetails = nextStage != RideStage.searchingDriver &&
+          (nextStage != RideStage.completed ||
+              _state.confirmedFinalAmount == null);
 
       _state = _state.copyWith(
         stage: nextStage,
@@ -331,6 +333,7 @@ class RideRequestController extends ChangeNotifier
         driver: detail.driver,
         vehicle: detail.vehicle,
         paymentMethodLabel: _mapPaymentMethodLabel(detail.paymentMethod),
+        confirmedFinalAmount: detail.confirmedTotalAmount,
       );
     } catch (_) {
       // Mantem o fluxo responsivo mesmo se os detalhes atrasarem.

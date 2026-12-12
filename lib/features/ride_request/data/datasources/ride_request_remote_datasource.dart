@@ -357,11 +357,29 @@ class RideRequestRemoteDataSource {
 
     final driver = responseData['driver'] as Map<String, dynamic>?;
     final vehicle = _vehicleFromRide(responseData, driver);
-    final fare = responseData['fare'] as Map<String, dynamic>?;
+    final fare = responseData['fare'];
+    final totalAmount = _parseDouble(fare is Map ? fare['total_amount'] : null);
+    final status = (responseData['status'] ?? 'pending').toString();
+    final paymentMethod = responseData['payment_method']?.toString();
+    double? confirmedTotalAmount;
+    if (status.trim().toLowerCase() == 'completed') {
+      if (RidePaymentMethod.labelFromBackend(paymentMethod) !=
+          RidePaymentMethod.cash.label) {
+        confirmedTotalAmount = await _readPaidAmount(rideId);
+      }
+      // The API initializes a new quote's fare to zero. Without a confirmed
+      // receipt, that placeholder does not identify a free ride.
+      if (confirmedTotalAmount == null &&
+          totalAmount != null &&
+          totalAmount.isFinite &&
+          totalAmount > 0) {
+        confirmedTotalAmount = totalAmount;
+      }
+    }
 
     return RideDetail(
       rideId: (responseData['id'] ?? rideId).toString(),
-      status: (responseData['status'] ?? 'pending').toString(),
+      status: status,
       driver: driver == null
           ? null
           : RideDriverSummary(
@@ -372,9 +390,31 @@ class RideRequestRemoteDataSource {
               photoUrl: _driverPhotoUrl(driver),
             ),
       vehicle: vehicle == null ? null : _mapVehicle(vehicle),
-      paymentMethod: responseData['payment_method']?.toString(),
-      totalAmount: _parseDouble(fare?['total_amount']),
+      paymentMethod: paymentMethod,
+      totalAmount: totalAmount,
+      confirmedTotalAmount: confirmedTotalAmount,
     );
+  }
+
+  Future<double?> _readPaidAmount(String rideId) async {
+    try {
+      final response = await _baseApi
+          .get(Uri.parse('v2/passenger/rides/$rideId/payments/receipt'))
+          .timeout(const Duration(seconds: 3));
+      if (response.statusCode != 200) return null;
+
+      final receipt = jsonDecode(response.body);
+      if (receipt is! Map ||
+          receipt['rideId']?.toString() != rideId ||
+          receipt['status']?.toString().trim().toUpperCase() != 'PAID') {
+        return null;
+      }
+
+      final amount = _parseDouble(receipt['grossAmount']);
+      return amount != null && amount.isFinite && amount >= 0 ? amount : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   String? _driverPhotoUrl(Map<String, dynamic> driver) {

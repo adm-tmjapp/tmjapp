@@ -25,6 +25,7 @@ class RideRequestState {
     required this.driverLongitude,
     required this.driverLocationUpdatedAt,
     required this.paymentMethodLabel,
+    this.confirmedFinalAmount,
     required this.realtimeSession,
     required this.errorMessage,
   });
@@ -70,6 +71,7 @@ class RideRequestState {
   final double? driverLongitude;
   final DateTime? driverLocationUpdatedAt;
   final String? paymentMethodLabel;
+  final double? confirmedFinalAmount;
   final RideRealtimeSession? realtimeSession;
   final String? errorMessage;
 
@@ -185,6 +187,7 @@ class RideRequestState {
     double? driverLongitude,
     DateTime? driverLocationUpdatedAt,
     String? paymentMethodLabel,
+    double? confirmedFinalAmount,
     RideRealtimeSession? realtimeSession,
     String? errorMessage,
     bool clearRideStatus = false,
@@ -224,6 +227,7 @@ class RideRequestState {
       paymentMethodLabel: clearPaymentMethodLabel
           ? null
           : (paymentMethodLabel ?? this.paymentMethodLabel),
+      confirmedFinalAmount: confirmedFinalAmount ?? this.confirmedFinalAmount,
       realtimeSession: clearRealtimeSession
           ? null
           : (realtimeSession ?? this.realtimeSession),
