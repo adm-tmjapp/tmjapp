@@ -81,12 +81,15 @@ class RideRequestController extends ChangeNotifier
     }
 
     try {
+      if (_args.isFriendRide && _args.friendSelection == null) {
+        throw Exception(
+            'Busque o motorista novamente ou escolha Corrida comum.');
+      }
       final quote = await _createRideQuoteUseCase.execute(
         userId: _args.userId,
         origin: _args.origin,
         destination: _args.destination,
-        friendDriverId: _args.friendDriverId,
-        friendDriverPhone: _args.friendDriverPhone,
+        friendSelection: _args.friendSelection,
       );
       if (isDisposed) return;
       print('====== DADOS RECEBIDOS DA API ======');
@@ -99,10 +102,16 @@ class RideRequestController extends ChangeNotifier
       _state = _state.copyWith(
         rideId: quote.rideId,
         products: quote.products,
-        paymentOptions: paymentOptions.options,
+        paymentOptions: _args.isFriendRide
+            ? paymentOptions.options
+                .where((option) => option.method == RidePaymentMethod.cash)
+                .toList()
+            : paymentOptions.options,
         isLoading: false,
         selectedProductIndex: quote.products.isEmpty ? -1 : 0,
-        selectedPaymentMethod: paymentOptions.selectedMethod,
+        selectedPaymentMethod: _args.isFriendRide
+            ? RidePaymentMethod.cash
+            : paymentOptions.selectedMethod,
         rideStatus: 'pending',
       );
     } catch (error) {

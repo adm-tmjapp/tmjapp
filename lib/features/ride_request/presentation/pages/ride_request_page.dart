@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:tmjapp/features/friend_ride/presentation/pages/friend_driver_search_page.dart';
+import 'package:tmjapp/features/friend_ride/domain/entities/friend_driver.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -423,6 +425,31 @@ class _RideRequestPageState extends State<RideRequestPage>
         60,
       ),
     );
+  }
+
+  Future<void> _replaceFriendRide({required bool chooseAgain}) async {
+    if (_controller.state.isLoading ||
+        _controller.state.stage != RideStage.confirming) return;
+    final selection = chooseAgain
+        ? await Navigator.of(context).push<FriendDriver>(
+            MaterialPageRoute(builder: (_) => const FriendDriverSearchPage()))
+        : null;
+    if (!mounted || (chooseAgain && selection == null)) return;
+    await _clearConfirmationDraft();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => RideRequestPage(
+        args: RideRequestArgs(
+          userId: widget.args.userId,
+          origin: _origin,
+          destination: _destination,
+          routePoints: _routePoints,
+          friendSelection: selection?.selection,
+          friendDriverName: selection?.name,
+        ),
+        onClearActiveRide: widget.onClearActiveRide,
+      ),
+    ));
   }
 
   void _openSOS() {
@@ -1204,24 +1231,47 @@ class _RideRequestPageState extends State<RideRequestPage>
                         top: isCompleted,
                         bottom: true,
                         child: switch (state.stage) {
-                          RideStage.confirming => RideConfirmSheet(
-                              origin: _origin,
-                              destination: _destination,
-                              isLoading: state.isLoading,
-                              products: state.products,
-                              selectedProductIndex: state.selectedProductIndex,
-                              selectedPaymentMethod:
-                                  state.selectedPaymentMethod,
-                              paymentOptions: state.paymentOptions,
-                              onSelectProduct: _controller.selectProduct,
-                              onSelectPaymentMethod:
-                                  _controller.selectPaymentMethod,
-                              onEditOrigin: _editOrigin,
-                              onEditDestination: _editDestination,
-                              onRequestRide: () => _handleRequestRide(
-                                  state.selectedPaymentMethod),
-                              friendDriverName: widget.args.friendDriverName,
-                            ),
+                          RideStage.confirming =>
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                              RideConfirmSheet(
+                                origin: _origin,
+                                destination: _destination,
+                                isLoading: state.isLoading,
+                                products: state.products,
+                                selectedProductIndex:
+                                    state.selectedProductIndex,
+                                selectedPaymentMethod:
+                                    state.selectedPaymentMethod,
+                                paymentOptions: state.paymentOptions,
+                                onSelectProduct: _controller.selectProduct,
+                                onSelectPaymentMethod:
+                                    _controller.selectPaymentMethod,
+                                onEditOrigin: _editOrigin,
+                                onEditDestination: _editDestination,
+                                onRequestRide: () => _handleRequestRide(
+                                    state.selectedPaymentMethod),
+                                friendDriverName: widget.args.friendDriverName,
+                                friendRide: widget.args.isFriendRide,
+                              ),
+                              if (widget.args.isFriendRide && !state.isLoading)
+                                Material(
+                                  color: Colors.white,
+                                  child: Wrap(
+                                      alignment: WrapAlignment.center,
+                                      children: [
+                                        TextButton(
+                                            onPressed: () => _replaceFriendRide(
+                                                chooseAgain: true),
+                                            child: const Text(
+                                                'Buscar motorista novamente')),
+                                        TextButton(
+                                            onPressed: () => _replaceFriendRide(
+                                                chooseAgain: false),
+                                            child: const Text(
+                                                'Escolher Corrida comum')),
+                                      ]),
+                                ),
+                            ]),
                           RideStage.driverAssigned => RideDriverAssignedSheet(
                               etaLabel:
                                   selectedProduct?.etaLabel ?? 'Chega em 3 min',

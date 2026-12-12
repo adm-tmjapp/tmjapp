@@ -30,9 +30,8 @@ void main() {
       HomeLocation(latitude: -8.01, longitude: -34.90),
       HomeLocation(latitude: -8.02, longitude: -34.91),
     ],
-    friendDriverId: 'driver-1',
+    friendSelection: 'test-ticket',
     friendDriverName: 'Carlos Amigo',
-    friendDriverPhone: '81999999999',
   );
 
   test('persists and restores a confirmation draft', () async {
@@ -46,9 +45,11 @@ void main() {
     expect(restored?.destination.title, draft.destination.title);
     expect(restored?.routePoints, hasLength(2));
     expect(restored?.isFriendRide, isTrue);
-    expect(restored?.friendDriverId, draft.friendDriverId);
-    expect(restored?.friendDriverName, draft.friendDriverName);
-    expect(restored?.friendDriverPhone, draft.friendDriverPhone);
+    expect(restored?.friendSelection, isNull);
+    expect(restored?.friendDriverName, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('ride_request.confirmation_draft'),
+        isNot(contains('test-ticket')));
 
     await dataSource.clear();
     expect(await dataSource.load(), isNull);
