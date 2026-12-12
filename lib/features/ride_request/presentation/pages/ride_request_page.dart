@@ -1,3 +1,4 @@
+import 'package:tmjapp/features/ride_request/presentation/controllers/ride_submit_gate.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -68,6 +69,7 @@ class _RideRequestPageState extends State<RideRequestPage>
   static const double _searchRadarRadiusMeters = 360;
 
   late final RideRequestController _controller;
+  final _submitGate = RideSubmitGate();
   GoogleMapController? _mapController;
   String? _lastErrorMessage;
   List<HomeLocation> _approachRoutePoints = const [];
@@ -430,11 +432,20 @@ class _RideRequestPageState extends State<RideRequestPage>
   }
 
   Future<void> _handleRequestRide(RidePaymentMethod paymentMethod) async {
+    if (!mounted || _submitGate.isRunning) return;
+    await _submitGate.run(() async {
+      setState(() {});
+      await _submitRide(paymentMethod);
+    });
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _submitRide(RidePaymentMethod paymentMethod) async {
     try {
       if (paymentMethod == RidePaymentMethod.pix) {
-        if (!await _controller.prepareCheckoutForPayment()) return;
+        if (!await _controller.prepareCheckoutForPayment() || !mounted) return;
         final success = await _openPixPayment();
-        if (success == true) {
+        if (success == true && mounted) {
           await _controller.requestRide();
         }
       } else if (paymentMethod == RidePaymentMethod.card) {
@@ -442,8 +453,9 @@ class _RideRequestPageState extends State<RideRequestPage>
           MaterialPageRoute(builder: (context) => const RegisteredCardsPage()),
         );
 
-        if (selectedCardId != null) {
-          if (!await _controller.prepareCheckoutForPayment()) return;
+        if (selectedCardId != null && mounted) {
+          if (!await _controller.prepareCheckoutForPayment() || !mounted)
+            return;
           await _controller.requestRide(cardId: selectedCardId);
         }
       } else if (paymentMethod == RidePaymentMethod.cash) {
@@ -1207,7 +1219,8 @@ class _RideRequestPageState extends State<RideRequestPage>
                           RideStage.confirming => RideConfirmSheet(
                               origin: _origin,
                               destination: _destination,
-                              isLoading: state.isLoading,
+                              isLoading:
+                                  state.isLoading || _submitGate.isRunning,
                               products: state.products,
                               selectedProductIndex: state.selectedProductIndex,
                               selectedPaymentMethod:
