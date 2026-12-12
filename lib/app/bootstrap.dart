@@ -10,6 +10,7 @@ import 'package:tmjapp/app/tmj_app.dart';
 import 'package:tmjapp/core/config/app_config.dart';
 import 'package:tmjapp/core/config/app_environment.dart';
 import 'package:tmjapp/firebase_options.dart';
+import 'package:tmjapp/features/auth/data/datasources/auth_local_datasource.dart';
 
 Future<void> bootstrap({
   required AppEnvironment environment,
@@ -17,6 +18,7 @@ Future<void> bootstrap({
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: environment.envFileName);
   AppConfig.initialize(environment);
+  await AuthLocalDataSource().removeLegacyPassword();
 
   try {
     await Firebase.initializeApp(

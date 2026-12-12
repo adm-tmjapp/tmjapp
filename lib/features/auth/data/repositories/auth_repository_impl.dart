@@ -34,7 +34,7 @@ class AuthRepositoryImpl implements AuthRepository {
     return BiometricLoginStatus(
       isSupported: status.isSupported,
       isEnabled: rememberedAuth?.biometricEnabled ?? false,
-      hasSavedCredentials: rememberedAuth != null,
+      hasSavedCredentials: rememberedAuth?.hasSavedPassword == true,
       label: status.label,
     );
   }
@@ -45,7 +45,7 @@ class AuthRepositoryImpl implements AuthRepository {
     final status = await _biometricDataSource.getStatus(isEnabled: enabled);
 
     if (enabled) {
-      if (rememberedAuth == null) {
+      if (rememberedAuth?.hasSavedPassword != true) {
         throw Exception(
           'Ative “Lembrar de mim” no próximo login para usar a biometria.',
         );
@@ -62,7 +62,7 @@ class AuthRepositoryImpl implements AuthRepository {
     return BiometricLoginStatus(
       isSupported: status.isSupported,
       isEnabled: enabled,
-      hasSavedCredentials: rememberedAuth != null,
+      hasSavedCredentials: rememberedAuth?.hasSavedPassword == true,
       label: status.label,
     );
   }
@@ -122,7 +122,9 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<AuthSession> signInWithBiometrics() async {
     final rememberedAuth = await _localDataSource.getRememberedAuth();
-    if (rememberedAuth == null || !rememberedAuth.biometricEnabled) {
+    if (rememberedAuth == null ||
+        !rememberedAuth.biometricEnabled ||
+        !rememberedAuth.hasSavedPassword) {
       throw Exception(
           'Não existem credenciais salvas para login por biometria.');
     }
@@ -132,15 +134,20 @@ class AuthRepositoryImpl implements AuthRepository {
       throw Exception('Autenticacao biometrica cancelada.');
     }
 
+    final password =
+        await _localDataSource.readBiometricPassword(rememberedAuth.identifier);
+    if (password == null) {
+      throw Exception('Entre com sua senha para reativar a biometria.');
+    }
     final session = await _remoteDataSource.signIn(
       identifier: rememberedAuth.identifier,
-      password: rememberedAuth.password,
+      password: password,
     );
 
     await _localDataSource.saveSession(
       session,
       identifier: rememberedAuth.identifier,
-      password: rememberedAuth.password,
+      password: password,
       rememberMe: rememberedAuth.rememberMe,
       biometricEnabled: rememberedAuth.biometricEnabled,
     );

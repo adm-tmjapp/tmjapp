@@ -46,19 +46,13 @@ class _SignInScreenState extends State<SignInScreen> {
     prefs = await SharedPreferences.getInstance();
     emailController.text = '';
     String? email = prefs?.getString(Strings.prefEmail);
-    String? password = prefs?.getString(Strings.prefPassword);
+    await prefs?.remove(Strings.prefPassword);
+    if (!mounted) return;
 
     if (email != null && email.isNotEmpty) {
       setState(() {
         checkRememberMe = true;
         emailController.text = email;
-      });
-    }
-
-    if (password != null && password.isNotEmpty) {
-      setState(() {
-        checkRememberMe = true;
-        passwordController.text = password;
       });
     }
   }
@@ -269,9 +263,9 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> validateData() async {
     if (_formKeyEmail.currentState?.validate() ?? false) {
+      await prefs?.remove(Strings.prefPassword);
       if (checkRememberMe) {
         await prefs?.setString(Strings.prefEmail, emailController.text);
-        await prefs?.setString(Strings.prefPassword, passwordController.text);
       } else {
         await prefs?.remove(Strings.prefEmail);
         await prefs?.remove(Strings.prefPassword);
