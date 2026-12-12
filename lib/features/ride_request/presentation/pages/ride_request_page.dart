@@ -22,7 +22,6 @@ import 'package:tmjapp/features/ride_request/data/datasources/ride_confirmation_
 import 'package:tmjapp/features/ride_request/data/repositories/ride_request_repository_impl.dart';
 
 import 'package:tmjapp/features/ride_request/domain/entities/ride_payment_method.dart';
-import 'package:tmjapp/features/ride_request/domain/services/driver_call_privacy.dart';
 import 'package:tmjapp/features/payments/presentation/pages/cadas_card_page.dart';
 
 import 'package:tmjapp/features/ride_request/domain/entities/ride_request_args.dart';
@@ -48,7 +47,6 @@ import 'package:tmjapp/features/ride_request/presentation/widgets/ride_searching
 import 'package:tmjapp/features/ride_request/presentation/widgets/ride_in_progress_sheet.dart';
 import 'package:tmjapp/features/ride_request/presentation/widgets/ride_finished_sheet.dart';
 import 'package:tmjapp/features/ride_request/presentation/widgets/ride_cancellation_policy_sheet.dart';
-import 'package:tmjapp/features/ride_request/presentation/pages/ride_driver_secure_call_page.dart';
 import 'package:tmjapp/features/ride_request/presentation/widgets/ride_cancelled_successfully_sheet.dart';
 import 'package:tmjapp/features/chat/button_chat.dart';
 
@@ -584,16 +582,6 @@ class _RideRequestPageState extends State<RideRequestPage>
     }
   }
 
-  Future<void> _dialDriver() async {
-    final phoneNumber = _controller.state.driver?.phoneNumber;
-    final launched = await DriverCallPrivacy.launch(phoneNumber);
-    if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Telefone do motorista indisponível.')),
-      );
-    }
-  }
-
   Future<void> _openDriverChat() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -601,22 +589,7 @@ class _RideRequestPageState extends State<RideRequestPage>
           rideId: _controller.state.rideId,
           driverName: _controller.state.driverDisplayName ?? 'Motorista',
           driverRating: _controller.state.driver?.rating,
-          driverPhone: _controller.state.driver?.phoneNumber,
           driverPhotoUrl: _controller.state.driver?.photoUrl,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _callDriver() async {
-    final driverName = _controller.state.driverDisplayName ?? 'Motorista';
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RideDriverSecureCallPage(
-          driverName: driverName,
-          driverRating: _controller.state.driver?.rating,
-          driverPhotoUrl: _controller.state.driver?.photoUrl,
-          onStartCall: _dialDriver,
         ),
       ),
     );
@@ -1302,7 +1275,6 @@ class _RideRequestPageState extends State<RideRequestPage>
                                 vehiclePlate: state.vehicle?.licensePlate,
                                 vehicleSummary: state.vehicleDisplayName,
                                 verificationCode: state.verificationCode,
-                                onCall: _callDriver,
                                 onChat: _openDriverChat,
                                 onShare: _shareRide,
                                 onCancel: _handleCancelRide,
@@ -1321,7 +1293,6 @@ class _RideRequestPageState extends State<RideRequestPage>
                                     vehiclePlate: state.vehicle?.licensePlate,
                                     vehicleSummary: state.vehicleDisplayName,
                                     verificationCode: state.verificationCode,
-                                    onCall: _callDriver,
                                     onChat: _openDriverChat,
                                     onShare: _shareRide,
                                     onCancel: _handleCancelRide,
@@ -1338,7 +1309,6 @@ class _RideRequestPageState extends State<RideRequestPage>
                                     driverPhotoUrl: state.driver?.photoUrl,
                                     vehiclePlate: state.vehicle?.licensePlate,
                                     vehicleSummary: state.vehicleDisplayName,
-                                    onCall: _callDriver,
                                     onChat: _openDriverChat,
                                     onShare: _shareRide,
                                   ),

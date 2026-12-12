@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'data/ride_chat_api.dart';
-import '../ride_request/domain/services/driver_call_privacy.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen(
@@ -9,12 +8,10 @@ class ChatScreen extends StatefulWidget {
       this.rideId,
       this.driverName = 'Motorista',
       this.driverRating,
-      this.driverPhone,
       this.driverPhotoUrl});
   final String? rideId;
   final String driverName;
   final double? driverRating;
-  final String? driverPhone;
   final String? driverPhotoUrl;
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -116,20 +113,9 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _call() async {
-    final launched = await DriverCallPrivacy.launch(widget.driverPhone);
-    if (!mounted) return;
-    if (!launched) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Telefone do motorista indisponível.')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Chat com motorista'), actions: [
-          IconButton(onPressed: _call, icon: const Icon(Icons.phone_outlined))
-        ]),
+        appBar: AppBar(title: const Text('Chat com motorista')),
         body: Column(children: [
           _Header(
               name: widget.driverName,
