@@ -6,6 +6,7 @@ import 'package:tmjapp/features/destination_search/domain/entities/route_locatio
 import 'package:tmjapp/features/ride_request/domain/entities/ride_payment_method.dart';
 import 'package:tmjapp/features/ride_request/domain/entities/ride_request_args.dart';
 import 'package:tmjapp/features/ride_request/domain/entities/ride_status_snapshot.dart';
+import 'package:tmjapp/features/ride_request/domain/entities/ride_status_order.dart';
 import 'package:tmjapp/features/ride_request/domain/entities/ride_stage.dart';
 import 'package:tmjapp/features/ride_request/domain/usecases/cancel_ride_usecase.dart';
 import 'package:tmjapp/features/ride_request/domain/usecases/checkout_ride_usecase.dart';
@@ -58,6 +59,7 @@ class RideRequestController extends ChangeNotifier
   final UpdateRideRouteUseCase _updateRideRouteUseCase;
   final PaymentsRemoteDataSource _paymentsRemoteDataSource;
   Timer? _statusPollingTimer;
+  bool _statusRequestInFlight = false;
   bool _checkoutPreparedForPayment = false;
 
   RideRequestState _state = RideRequestState.initial();
@@ -171,7 +173,7 @@ class RideRequestController extends ChangeNotifier
       return;
     }
     await _refreshRideStatus();
-    if (isDisposed || _isTerminalStatus(_state.rideStatus ?? '')) return;
+    if (isDisposed || isTerminalRideStatus(_state.rideStatus)) return;
     _startStatusPolling();
   }
 
@@ -253,15 +255,22 @@ class RideRequestController extends ChangeNotifier
   }
 
   Future<void> _refreshRideStatus() async {
-    if (isDisposed) return;
+    if (isDisposed || _statusRequestInFlight) return;
     final rideId = _state.rideId;
     if (rideId == null || rideId.trim().isEmpty) {
       return;
     }
 
+    _statusRequestInFlight = true;
     try {
       final snapshot = await _getRideStatusUseCase.execute(rideId);
-      if (isDisposed) return;
+      if (isDisposed ||
+          !canApplyRideStatus(
+            rideId: _state.rideId,
+            currentStatus: _state.rideStatus,
+            currentUpdatedAt: _state.statusUpdatedAt,
+            incoming: snapshot,
+          )) return;
       final nextStage = _resolveStage(snapshot.status);
       final shouldLoadRideDetails = nextStage != RideStage.searchingDriver;
 
@@ -282,21 +291,16 @@ class RideRequestController extends ChangeNotifier
         await _ensureRealtimeSession(rideId);
       }
 
-      if (_isTerminalStatus(snapshot.status)) {
+      if (isTerminalRideStatus(snapshot.status)) {
         _stopStatusPolling();
       }
 
       notifyListeners();
     } catch (_) {
       // Mantem o fluxo ativo mesmo se uma consulta pontual falhar.
+    } finally {
+      _statusRequestInFlight = false;
     }
-  }
-
-  bool _isTerminalStatus(String status) {
-    final normalizedStatus = status.trim().toLowerCase();
-    return normalizedStatus == 'completed' ||
-        normalizedStatus == 'cancelled' ||
-        normalizedStatus == 'canceled';
   }
 
   RideStage _resolveStage(String status) {
@@ -319,9 +323,11 @@ class RideRequestController extends ChangeNotifier
   Future<void> _refreshRideDetail(String rideId) async {
     try {
       final detail = await _getRideDetailUseCase.execute(rideId);
-      if (isDisposed) return;
+      if (isDisposed || _state.rideId != rideId) return;
       _state = _state.copyWith(
-        rideStatus: detail.status,
+        rideStatus: isTerminalRideStatus(_state.rideStatus)
+            ? _state.rideStatus
+            : detail.status,
         driver: detail.driver,
         vehicle: detail.vehicle,
         paymentMethodLabel: _mapPaymentMethodLabel(detail.paymentMethod),
