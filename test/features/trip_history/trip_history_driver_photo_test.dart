@@ -79,4 +79,36 @@ void main() {
     expect(trips.single.vehicle, 'Veículo cadastrado');
     expect(trips.single.plate, 'NEW0001');
   });
+
+  test('history preserves the assigned vehicle and labels cash in Portuguese',
+      () async {
+    final dataSource = TripHistoryRemoteDataSource(
+      baseApi: BaseApi(
+        baseUrl: 'https://api.tmj.test/api/',
+        client: MockClient((_) async => http.Response(
+            jsonEncode([
+              {
+                'id': 'test-ride',
+                'status': 'completed',
+                'payment_method': ' CASH ',
+                'assigned_vehicle': {
+                  'model': 'Veículo da corrida',
+                  'plate': 'QAT2C34'
+                },
+                'driver': {
+                  'activeVehicle': {
+                    'model': 'Outro veículo',
+                    'plate': 'QAT1B23'
+                  }
+                },
+              },
+            ]),
+            200)),
+      ),
+    );
+    final item = (await dataSource.fetchTrips()).single;
+    expect(item.vehicle, 'Veículo da corrida');
+    expect(item.plate, 'QAT2C34');
+    expect(item.paymentLabel, 'Dinheiro');
+  });
 }

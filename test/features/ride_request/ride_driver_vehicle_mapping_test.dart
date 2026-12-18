@@ -101,4 +101,57 @@ void main() {
     expect(detail.vehicle?.model, 'Veículo cadastrado');
     expect(detail.vehicle?.licensePlate, 'NEW0001');
   });
+
+  test('uses assigned vehicle after the driver switches cars', () async {
+    final dataSource = RideRequestRemoteDataSource(
+      baseApi: BaseApi(
+        baseUrl: 'https://api.tmj.test/api/',
+        client: MockClient((request) async {
+          expect(request.url.path, '/api/v2/passenger/rides/test-ride');
+          return http.Response(
+              jsonEncode({
+                'id': 'test-ride',
+                'status': 'accepted',
+                'driver': {
+                  'activeVehicle': {
+                    'model': 'Outro veículo',
+                    'plate': 'QAT1B23'
+                  }
+                },
+                'assigned_vehicle': {
+                  'manufacturer': 'Marca',
+                  'model': 'Modelo',
+                  'color': 'Azul',
+                  'plate': 'QAT2C34'
+                },
+              }),
+              200);
+        }),
+      ),
+    );
+    final detail = await dataSource.getRideDetail('test-ride');
+    expect(detail.vehicle?.model, 'Marca Modelo');
+    expect(detail.vehicle?.licensePlate, 'QAT2C34');
+    expect(detail.vehicle?.color, 'Azul');
+  });
+  test('does not substitute a current vehicle for an explicit null snapshot',
+      () async {
+    final dataSource = RideRequestRemoteDataSource(
+      baseApi: BaseApi(
+        baseUrl: 'https://api.tmj.test/api/',
+        client: MockClient((_) async => http.Response(
+            jsonEncode({
+              'id': 'test-ride',
+              'status': 'accepted',
+              'assigned_vehicle': null,
+              'driver': {
+                'activeVehicle': {'model': 'Outro veículo', 'plate': 'QAT1B23'}
+              },
+            }),
+            200)),
+      ),
+    );
+
+    expect((await dataSource.getRideDetail('test-ride')).vehicle, isNull);
+  });
 }
