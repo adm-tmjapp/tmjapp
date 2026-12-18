@@ -69,4 +69,38 @@ void main() {
     expect(submittedRating, 4);
     expect(finished, isTrue);
   });
+
+  testWidgets('envia comentário opcional sem alterar a nota', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    var submittedRating = 0;
+    String? submittedComment;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: RideFinishedSheet(
+      originTitle: 'Origem',
+      destinationTitle: 'Destino',
+      driverName: 'Motorista de teste',
+      finalPrice: 25,
+      paymentMethod: 'Dinheiro',
+      onSubmitRatingWithComment: (rating, comment) async {
+        submittedRating = rating;
+        submittedComment = comment;
+      },
+      onFinish: () {},
+    ))));
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('4 estrelas'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '  Comentário fictício  ');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONCLUIR'));
+    await tester.pump();
+    expect(submittedRating, 4);
+    expect(submittedComment, 'Comentário fictício');
+  });
 }

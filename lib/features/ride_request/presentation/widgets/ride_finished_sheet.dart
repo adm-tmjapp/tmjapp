@@ -15,6 +15,7 @@ class RideFinishedSheet extends StatefulWidget {
     required this.paymentMethod,
     required this.onFinish,
     this.onSubmitRating,
+    this.onSubmitRatingWithComment,
     this.onClearActiveRide,
   });
 
@@ -28,6 +29,8 @@ class RideFinishedSheet extends StatefulWidget {
   final String paymentMethod;
   final VoidCallback onFinish;
   final Future<void> Function(int rating)? onSubmitRating;
+  final Future<void> Function(int rating, String? comment)?
+      onSubmitRatingWithComment;
   final VoidCallback? onClearActiveRide;
 
   @override
@@ -38,16 +41,32 @@ class _RideFinishedSheetState extends State<RideFinishedSheet> {
   int _selectedRating = 0;
   bool _isSubmittingRating = false;
   String? _ratingError;
+  final _commentController = TextEditingController();
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
 
   Future<void> _finish() async {
     if (_isSubmittingRating) return;
-    if (_selectedRating > 0 && widget.onSubmitRating != null) {
+    if (_selectedRating > 0 &&
+        (widget.onSubmitRating != null ||
+            widget.onSubmitRatingWithComment != null)) {
       setState(() {
         _isSubmittingRating = true;
         _ratingError = null;
       });
       try {
-        await widget.onSubmitRating!(_selectedRating);
+        final comment = _commentController.text.trim();
+        final submitWithComment = widget.onSubmitRatingWithComment;
+        if (submitWithComment != null) {
+          await submitWithComment(
+              _selectedRating, comment.isEmpty ? null : comment);
+        } else {
+          await widget.onSubmitRating!(_selectedRating);
+        }
       } catch (error) {
         if (!mounted) return;
         setState(() {
@@ -246,8 +265,9 @@ class _RideFinishedSheetState extends State<RideFinishedSheet> {
                       return IconButton(
                         tooltip:
                             '$rating ${rating == 1 ? 'estrela' : 'estrelas'}',
-                        onPressed: () =>
-                            setState(() => _selectedRating = rating),
+                        onPressed: _isSubmittingRating
+                            ? null
+                            : () => setState(() => _selectedRating = rating),
                         icon: Icon(
                           selected
                               ? Icons.star_rounded
@@ -267,6 +287,25 @@ class _RideFinishedSheetState extends State<RideFinishedSheet> {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFFC92D7A),
+                    ),
+                  ),
+                ],
+                if (_selectedRating > 0 &&
+                    widget.onSubmitRatingWithComment != null) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _commentController,
+                    enabled: !_isSubmittingRating,
+                    maxLines: 3,
+                    maxLength: 500,
+                    decoration: const InputDecoration(
+                      labelText: 'Comentário opcional',
+                      helperText:
+                          'Só a equipe de suporte da TMJ pode ler este comentário.',
+                      helperMaxLines: 2,
+                      hintText:
+                          'Conte como foi a corrida, sem informar dados pessoais.',
+                      border: OutlineInputBorder(),
                     ),
                   ),
                 ],

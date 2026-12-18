@@ -1358,6 +1358,17 @@ class _RideRequestPageState extends State<RideRequestPage>
                                           rideId: state.rideId!,
                                           rating: rating,
                                         ),
+                                onSubmitRatingWithComment:
+                                    state.rideId == null ||
+                                            !const bool.fromEnvironment(
+                                                "TMJ_RATING_FEEDBACK")
+                                        ? null
+                                        : (rating, comment) =>
+                                            RideRatingRemoteDataSource()
+                                                .submitDriverRating(
+                                                    rideId: state.rideId!,
+                                                    rating: rating,
+                                                    comment: comment),
                                 onFinish: () {
                                   Navigator.of(context)
                                       .popUntil((route) => route.isFirst);

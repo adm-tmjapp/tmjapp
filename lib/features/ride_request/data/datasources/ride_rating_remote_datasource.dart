@@ -15,6 +15,7 @@ class RideRatingRemoteDataSource {
   Future<void> submitDriverRating({
     required String rideId,
     required int rating,
+    String? comment,
   }) async {
     if (rideId.trim().isEmpty) {
       throw Exception('Não foi possível identificar a corrida avaliada.');
@@ -23,11 +24,20 @@ class RideRatingRemoteDataSource {
       throw Exception('Selecione uma avaliação entre 1 e 5 estrelas.');
     }
 
+    final text = comment?.trim() ?? '';
     final response = await _baseApi.post(
       Uri.parse('v2/passenger/rides/$rideId/rating'),
-      body: {'rating': rating},
+      body: {'rating': rating, if (text.isNotEmpty) 'comment': text},
     );
-    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (text.isEmpty) return;
+      try {
+        final payload = jsonDecode(response.body);
+        if (payload is Map && payload['commentSaved'] == true) return;
+      } catch (_) {}
+      throw Exception(
+          'O comentário não foi confirmado. Tente novamente ou envie só as estrelas.');
+    }
 
     throw Exception(_errorMessage(response.body));
   }

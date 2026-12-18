@@ -41,4 +41,29 @@ void main() {
       throwsA(isA<Exception>()),
     );
   });
+  test('confirma comentário somente quando a API reconhece a gravação',
+      () async {
+    var acknowledged = true;
+    final client = MockClient((req) async {
+      expect(
+          jsonDecode(req.body), {'rating': 4, 'comment': 'Feedback fictício'});
+      return http.Response(
+          jsonEncode({
+            'success': true,
+            if (acknowledged) 'commentSaved': true,
+          }),
+          200);
+    });
+    Future<void> send() => RideRatingRemoteDataSource(
+                baseApi:
+                    BaseApi(baseUrl: 'https://api.tmj.test/', client: client))
+            .submitDriverRating(
+          rideId: 'ride-123',
+          rating: 4,
+          comment: '  Feedback fictício  ',
+        );
+    await send();
+    acknowledged = false;
+    await expectLater(send(), throwsA(isA<Exception>()));
+  });
 }
