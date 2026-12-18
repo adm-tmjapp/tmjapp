@@ -51,10 +51,9 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
             ? 'Motorista não encontrado ou indisponível no momento.'
             : null;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() =>
-          _error = 'Não foi possível buscar o motorista. Tente novamente.');
+      setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _isSearching = false);
     }
@@ -105,7 +104,7 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Digite o telefone cadastrado do motorista. Ele precisa estar disponível para receber a corrida.',
+              'Digite o telefone cadastrado do motorista. Ele precisa autorizar a busca pelo telefone e estar disponível.',
               style: GoogleFonts.plusJakartaSans(
                 color: const Color(0xFF667085),
                 fontSize: 14,

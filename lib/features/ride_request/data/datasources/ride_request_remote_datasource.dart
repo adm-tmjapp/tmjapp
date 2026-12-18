@@ -26,8 +26,7 @@ class RideRequestRemoteDataSource {
     required String userId,
     required RouteLocation origin,
     required RouteLocation destination,
-    String? friendDriverId,
-    String? friendDriverPhone,
+    String? friendSelection,
   }) async {
     final requestUri = Uri.parse('v2/passenger/rides');
     final requestBody = {
@@ -46,19 +45,11 @@ class RideRequestRemoteDataSource {
           'longitude': destination.longitude,
         },
       },
-      if ((friendDriverId ?? '').trim().isNotEmpty) ...{
+      if ((friendSelection ?? '').trim().isNotEmpty) ...{
         'ride_mode': 'friend',
-        'preferred_driver_id': friendDriverId!.trim(),
-        if ((friendDriverPhone ?? '').trim().isNotEmpty)
-          'preferred_driver_phone': friendDriverPhone!.trim(),
+        'friend_selection': friendSelection!.trim(),
       },
     };
-
-    developer.log(
-      'POST $requestUri\nRequest body: ${jsonEncode(requestBody)}',
-      name: 'RideRequest.createRideQuote',
-    );
-    developer.debugger(when: true);
 
     final response = await _baseApi.post(
       requestUri,
@@ -71,7 +62,7 @@ class RideRequestRemoteDataSource {
         name: 'RideRequest.createRideQuote',
         level: 1000,
       );
-      throw Exception('Não foi possivel carregar as opcões de corrida.');
+      throw Exception(_checkoutErrorMessage(response.body));
     }
 
     final responseData = jsonDecode(response.body) as Map<String, dynamic>;
@@ -237,23 +228,37 @@ class RideRequestRemoteDataSource {
       final optionsResponse = await _baseApi.get(
         Uri.parse('v2/passenger/payments/options?rideId=$rideId'),
       );
-      final methodsResponse = await _baseApi.get(
-        Uri.parse(
-          'v2/passenger/payments/methods?type=card&status=ACTIVE',
-        ),
-      );
-
-      if (optionsResponse.statusCode != 200 ||
-          methodsResponse.statusCode != 200) {
+      if (optionsResponse.statusCode != 200) {
         return _fallbackPaymentOptions();
       }
-
       final optionsData =
           jsonDecode(optionsResponse.body) as Map<String, dynamic>;
-      final methodsData =
-          jsonDecode(methodsResponse.body) as Map<String, dynamic>;
       final enabledMethods =
           optionsData['enabledMethods'] as List<dynamic>? ?? const [];
+      final enabledCash = enabledMethods
+          .whereType<Map<String, dynamic>>()
+          .any((item) => item['type'] == 'CASH' && item['enabled'] == true);
+      if (enabledCash &&
+          optionsData['defaultMethod'] == 'CASH' &&
+          optionsData['allowSavedCard'] == false) {
+        return const RidePaymentOptionsResult(
+          options: [
+            RidePaymentOption(
+                method: RidePaymentMethod.cash,
+                label: 'Dinheiro',
+                subtitle: 'Pague em dinheiro na corrida',
+                isDefault: true)
+          ],
+          selectedMethod: RidePaymentMethod.cash,
+        );
+      }
+
+      final methodsResponse = await _baseApi.get(
+        Uri.parse('v2/passenger/payments/methods?type=card&status=ACTIVE'),
+      );
+      if (methodsResponse.statusCode != 200) return _fallbackPaymentOptions();
+      final methodsData =
+          jsonDecode(methodsResponse.body) as Map<String, dynamic>;
       final savedMethods = methodsData['methods'] as List<dynamic>? ?? const [];
 
       final defaultSavedCard = savedMethods
@@ -686,6 +691,12 @@ class RideRequestRemoteDataSource {
   }
 
   String _checkoutErrorMessage(String body) {
+    try {
+      final payload = jsonDecode(body);
+      if (payload is Map && payload['error'] == 'FRIEND_DRIVER_UNAVAILABLE') {
+        return 'Motorista amigo indisponível. Busque novamente ou escolha Corrida comum.';
+      }
+    } catch (_) {}
     final backendMessage = _extractErrorMessage(
       body,
       fallback: 'Não foi possível confirmar a solicitação da corrida.',

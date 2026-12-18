@@ -22,9 +22,7 @@ class RideConfirmationDraftLocalDataSource {
                   'longitude': point.longitude,
                 })
             .toList(),
-        'friendDriverId': args.friendDriverId,
-        'friendDriverName': args.friendDriverName,
-        'friendDriverPhone': args.friendDriverPhone,
+        'friendRide': args.isFriendRide,
       }),
     );
     if (!didSave) {
@@ -56,15 +54,20 @@ class RideConfirmationDraftLocalDataSource {
           )
           .toList();
       if (userId.isEmpty) return null;
-      return RideRequestArgs(
+      final draft = RideRequestArgs(
         userId: userId,
         origin: origin,
         destination: destination,
         routePoints: routePoints,
-        friendDriverId: json['friendDriverId']?.toString(),
-        friendDriverName: json['friendDriverName']?.toString(),
-        friendDriverPhone: json['friendDriverPhone']?.toString(),
+        requiresFriendSelection: json['friendRide'] == true ||
+            json.containsKey('friendSelection') ||
+            json['friendDriverId'] != null,
       );
+      if (json.containsKey('friendDriverPhone') ||
+          json.containsKey('friendSelection')) {
+        await save(draft);
+      }
+      return draft;
     } catch (_) {
       await clear();
       return null;

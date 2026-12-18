@@ -22,6 +22,7 @@ class RideConfirmSheet extends StatelessWidget {
     required this.onEditDestination,
     required this.onRequestRide,
     this.friendDriverName,
+    this.friendRide = false,
   });
 
   final RouteLocation origin;
@@ -37,6 +38,7 @@ class RideConfirmSheet extends StatelessWidget {
   final VoidCallback onEditDestination;
   final VoidCallback onRequestRide;
   final String? friendDriverName;
+  final bool friendRide;
 
   @override
   Widget build(BuildContext context) {
@@ -229,18 +231,25 @@ class RideConfirmSheet extends StatelessWidget {
           // 3. Rodapé Fixo (Forma de pagamento + Botão Solicitar)
           // Estes itens nunca mais sumirão da tela
           const SizedBox(height: 12),
-          _PaymentCard(
-            selectedPaymentMethod: selectedPaymentMethod,
-            paymentOptions: paymentOptions,
-            onSelectPaymentMethod: onSelectPaymentMethod,
-          ),
+          if (friendRide && paymentOptions.isEmpty)
+            const Text(
+                'Pagamento em dinheiro não disponível para esta corrida.')
+          else
+            _PaymentCard(
+              selectedPaymentMethod: selectedPaymentMethod,
+              paymentOptions: paymentOptions,
+              onSelectPaymentMethod: onSelectPaymentMethod,
+            ),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             height: 54,
             child: ElevatedButton(
-              onPressed:
-                  isLoading || selectedProductIndex < 0 ? null : onRequestRide,
+              onPressed: isLoading ||
+                      selectedProductIndex < 0 ||
+                      (friendRide && paymentOptions.isEmpty)
+                  ? null
+                  : onRequestRide,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFC92D7A),
                 foregroundColor: Colors.white,

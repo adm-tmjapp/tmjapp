@@ -11,15 +11,13 @@ class CreateRideQuoteUseCase {
     required String userId,
     required RouteLocation origin,
     required RouteLocation destination,
-    String? friendDriverId,
-    String? friendDriverPhone,
+    String? friendSelection,
   }) {
     return _repository.createRideQuote(
       userId: userId,
       origin: origin,
       destination: destination,
-      friendDriverId: friendDriverId,
-      friendDriverPhone: friendDriverPhone,
+      friendSelection: friendSelection,
     );
   }
 }
