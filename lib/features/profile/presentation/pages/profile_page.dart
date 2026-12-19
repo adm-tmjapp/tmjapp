@@ -9,6 +9,7 @@ import 'package:tmjapp/features/profile/domain/entities/profile_details.dart';
 import 'package:tmjapp/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:tmjapp/features/profile/presentation/pages/profile_edit_page.dart';
 import 'package:tmjapp/features/profile/presentation/widgets/account_deletion_dialog.dart';
+import 'package:tmjapp/features/profile/presentation/widgets/profile_app_version.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -216,8 +217,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                           const SizedBox(height: 16),
                           Center(
-                            child: Text(
-                              'v1.0.2',
+                            child: ProfileAppVersion(
                               style: GoogleFonts.plusJakartaSans(
                                 color: const Color(0xFF98A2B3),
                                 fontSize: 12,
