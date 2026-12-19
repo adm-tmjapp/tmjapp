@@ -11,7 +11,6 @@ class RideInProgressSheet extends StatelessWidget {
     this.driverPhotoUrl,
     required this.vehiclePlate,
     required this.vehicleSummary,
-    required this.onCall,
     required this.onChat,
     required this.onShare,
   });
@@ -22,7 +21,6 @@ class RideInProgressSheet extends StatelessWidget {
   final String? driverPhotoUrl;
   final String? vehiclePlate;
   final String? vehicleSummary;
-  final VoidCallback onCall;
   final VoidCallback onChat;
   final VoidCallback onShare;
 
@@ -192,7 +190,7 @@ class RideInProgressSheet extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          // Botões de Chat e Ligar
+          // Contato pelo chat, sem expor o número
           Row(
             children: [
               Expanded(
@@ -201,15 +199,6 @@ class RideInProgressSheet extends StatelessWidget {
                   label: 'Chat',
                   onTap: onChat,
                   isPrimary: false,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: _ActionButton(
-                  icon: Icons.phone_outlined,
-                  label: 'Ligar',
-                  onTap: onCall,
-                  isPrimary: true,
                 ),
               ),
             ],
@@ -238,7 +227,7 @@ class RideInProgressSheet extends StatelessWidget {
   }
 }
 
-// Sub-widget reutilizável para os botões Chat e Ligar
+// Botão de contato pelo chat
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,

@@ -32,6 +32,22 @@ class Authapi {
     return response.reasonPhrase;
   }
 
+  Future<String?> registrationMode() async {
+    try {
+      final response = await baseApi
+          .get(Uri.parse('v2/auth/registration/passenger'))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body);
+      final mode = body['data']['mode'];
+      return mode == 'open' || mode == 'invite_only' || mode == 'paused'
+          ? mode as String
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ApiResponseModel<ResponseLogin?>> login(
       String password, String identifier) async {
     try {
@@ -52,6 +68,13 @@ class Authapi {
 
       Response response =
           await baseApi.post(Uri.parse("v2/auth/login"), body: body);
+
+      if (response.statusCode == 429) {
+        final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+        throw Exception(seconds != null && seconds > 0 && seconds <= 3600
+            ? 'Muitas tentativas. Aguarde ${seconds}s antes de tentar novamente.'
+            : 'Muitas tentativas. Aguarde antes de tentar novamente.');
+      }
 
       if (response.statusCode == 200) {
         final decodedBody = jsonDecode(response.body);
@@ -236,6 +259,7 @@ class Authapi {
     required String phone,
     required String password,
     required String confirmPassword,
+    String? inviteCode,
   }) async {
     try {
       final normalizedName = name.trim();
@@ -260,6 +284,8 @@ class Authapi {
         "password_confirmation": confirmPassword,
         "phone": normalizedPhone,
         "role": "passenger",
+        if (inviteCode?.trim().isNotEmpty == true)
+          "inviteCode": inviteCode!.trim(),
       };
 
       final response =

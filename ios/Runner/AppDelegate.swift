@@ -17,5 +17,20 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TMJAppVersion") else {
+      return
+    }
+    let versionChannel = FlutterMethodChannel(
+      name: "tmjapp/app_version", binaryMessenger: registrar.messenger())
+    versionChannel.setMethodCallHandler { call, result in
+      guard call.method == "readVersion" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result([
+        "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+        "buildNumber": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
+      ])
+    }
   }
 }

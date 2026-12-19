@@ -12,6 +12,7 @@ class SignUpUseCase {
     required String phone,
     required String password,
     required String confirmPassword,
+    String? inviteCode,
   }) {
     return _repository.signUp(
       name: name,
@@ -19,6 +20,7 @@ class SignUpUseCase {
       phone: phone,
       password: password,
       confirmPassword: confirmPassword,
+      inviteCode: inviteCode,
     );
   }
 }

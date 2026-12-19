@@ -8,6 +8,8 @@ import 'package:tmjapp/features/profile/data/datasources/profile_remote_datasour
 import 'package:tmjapp/features/profile/domain/entities/profile_details.dart';
 import 'package:tmjapp/features/profile/presentation/controllers/profile_controller.dart';
 import 'package:tmjapp/features/profile/presentation/pages/profile_edit_page.dart';
+import 'package:tmjapp/features/profile/presentation/widgets/account_deletion_dialog.dart';
+import 'package:tmjapp/features/profile/presentation/widgets/profile_app_version.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -34,85 +36,14 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
-  // --- LÓGICA DE DESATIVAÇÃO DE CONTA ---
-
-  void _showDeleteAccountConfirmation() {
-    showDialog(
+  Future<void> _showDeleteAccountConfirmation() async {
+    final proceed = await showDialog<bool>(
       context: context,
-      barrierDismissible: false, // Impede que feche clicando fora do modal
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            'Confirmar Desativação',
-            style: GoogleFonts.plusJakartaSans(
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF1D2939),
-            ),
-          ),
-          content: Text(
-            'Tem certeza que deseja desativar sua conta no TMJ?',
-            style: GoogleFonts.plusJakartaSans(color: const Color(0xFF475467)),
-          ),
-          actions: [
-            // Ação caso clique em "Não" (fecha o modal e permanece na tela)
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Não',
-                style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF667085),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            // Ação caso clique em "Sim"
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD92D20),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              onPressed: () {
-                Navigator.of(context).pop(); // Fecha o modal
-                _handleDeletionFlow(); // Inicia o fluxo de exclusão
-              },
-              child: Text(
-                'Sim',
-                style: GoogleFonts.plusJakartaSans(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const AccountDeletionDialog(),
     );
+    if (proceed != true || !mounted) return;
+    Navigator.of(context).pushNamed(AppRoutes.helpSupport);
   }
-
-  void _handleDeletionFlow() {
-    // Exibe a mensagem de direcionamento ao suporte
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        duration: Duration(seconds: 4),
-        backgroundColor: Color(0xFF344054),
-        content: Text(
-          'Você será direcionado ao atendimento de suporte técnico para continuidade da solicitação.',
-        ),
-      ),
-    );
-
-    // Aguarda 2 segundos e redireciona para a tela de ajuda/suporte
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      Navigator.of(context).pushNamed(AppRoutes.helpSupport);
-    });
-  }
-
-  // --- FIM DA LÓGICA DE DESATIVAÇÃO ---
 
   Future<void> _openEditProfile(ProfileDetails profile) async {
     // Envolve ProfileEditPage com ChangeNotifierProvider para disponibilizar o controller
@@ -274,7 +205,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               style: TextButton.styleFrom(
                                   foregroundColor: const Color(0xFFD92D20)),
                               child: Text(
-                                'Desativar minha conta',
+                                'Solicitar exclusão da conta',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
@@ -286,8 +217,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                           const SizedBox(height: 16),
                           Center(
-                            child: Text(
-                              'v1.0.2',
+                            child: ProfileAppVersion(
                               style: GoogleFonts.plusJakartaSans(
                                 color: const Color(0xFF98A2B3),
                                 fontSize: 12,

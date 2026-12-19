@@ -17,6 +17,9 @@ import 'package:tmjapp/features/ride_request/domain/entities/ride_status_snapsho
 import 'package:tmjapp/features/ride_request/domain/entities/ride_vehicle_summary.dart';
 
 class RideRequestRemoteDataSource {
+  static const unavailableMessage =
+      'As opções de corrida estão temporariamente indisponíveis. Tente novamente em instantes.';
+
   RideRequestRemoteDataSource({BaseApi? baseApi})
       : _baseApi = baseApi ?? BaseApi();
 
@@ -56,6 +59,9 @@ class RideRequestRemoteDataSource {
       body: requestBody,
     );
 
+    if (response.statusCode == 503) {
+      throw Exception(unavailableMessage);
+    }
     if (response.statusCode != 201 && response.statusCode != 200) {
       developer.log(
         'Response status: ${response.statusCode}\nResponse body: ${response.body}',

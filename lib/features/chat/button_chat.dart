@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'data/ride_chat_api.dart';
-import '../ride_request/domain/services/driver_call_privacy.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen(
@@ -9,25 +8,26 @@ class ChatScreen extends StatefulWidget {
       this.rideId,
       this.driverName = 'Motorista',
       this.driverRating,
-      this.driverPhone,
-      this.driverPhotoUrl});
+      this.driverPhotoUrl,
+      this.api});
   final String? rideId;
   final String driverName;
   final double? driverRating;
-  final String? driverPhone;
   final String? driverPhotoUrl;
+  final RideChatApi? api;
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
 class _ChatScreenState extends State<ChatScreen> {
   static const _primary = Color(0xFFC82A75);
-  final _api = RideChatApi();
+  late final _api = widget.api ?? RideChatApi();
   final _input = TextEditingController();
   final _scroll = ScrollController();
   List<RideChatMessage> _messages = const [];
   Timer? _timer;
   bool _loading = true;
+  bool _refreshing = false;
   bool _sending = false;
   bool _chatClosed = false;
   String? _error;
@@ -46,7 +46,40 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  bool get _isNearEnd =>
+      !_scroll.hasClients || _scroll.position.extentAfter <= 72;
+
+  void _scrollToEndAfterLayout([int remaining = 2]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      if (_scroll.position.extentAfter <= 0.5) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      // A lazily built ListView can refine its end on the next layout.
+      if (remaining > 0) _scrollToEndAfterLayout(remaining - 1);
+    });
+  }
+
+  bool _mergeMessages(Iterable<RideChatMessage> incoming) {
+    // Chat messages are immutable. A recent-window response can omit messages
+    // already shown or confirmed by send, so it must not replace the list.
+    final byId = {for (final message in _messages) message.id: message};
+    final before = byId.length;
+    for (final message in incoming) {
+      if (message.id.isNotEmpty) {
+        byId.putIfAbsent(message.id, () => message);
+      }
+    }
+    if (byId.length == before) return false;
+    _messages = byId.values.toList()
+      ..sort((a, b) {
+        final time = a.createdAt.compareTo(b.createdAt);
+        return time != 0 ? time : a.id.compareTo(b.id);
+      });
+    return true;
+  }
+
   Future<void> _load() async {
+    if (_refreshing || _chatClosed) return;
     final rideId = widget.rideId;
     if (rideId == null || rideId.trim().isEmpty) {
       if (mounted)
@@ -56,16 +89,23 @@ class _ChatScreenState extends State<ChatScreen> {
         });
       return;
     }
+    _refreshing = true;
     try {
       final messages = await _api.list(rideId);
-      await _api.markRead(rideId);
-      if (!mounted) return;
+      if (!mounted || _chatClosed) return;
+      final followLatest = _isNearEnd;
+      var added = false;
       setState(() {
-        _messages = messages;
+        added = _mergeMessages(messages);
         _loading = false;
         _error = null;
       });
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (added && followLatest) _scrollToEndAfterLayout();
+      try {
+        await _api.markRead(rideId);
+      } catch (_) {
+        // Read acknowledgement must not discard a successfully loaded chat.
+      }
     } catch (error) {
       final message = error.toString().replaceFirst('Exception: ', '');
       if (message.contains('encerrado após o término')) {
@@ -84,6 +124,8 @@ class _ChatScreenState extends State<ChatScreen> {
           _loading = false;
           _error = error.toString().replaceFirst('Exception: ', '');
         });
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -96,13 +138,10 @@ class _ChatScreenState extends State<ChatScreen> {
       final message = await _api.send(rideId, text);
       if (!mounted) return;
       setState(() {
-        _messages = [..._messages, message];
+        _mergeMessages([message]);
         _input.clear();
       });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients)
-          _scroll.jumpTo(_scroll.position.maxScrollExtent);
-      });
+      _scrollToEndAfterLayout();
     } catch (error) {
       if (error.toString().contains('encerrado após o término') && mounted) {
         _timer?.cancel();
@@ -116,20 +155,9 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _call() async {
-    final launched = await DriverCallPrivacy.launch(widget.driverPhone);
-    if (!mounted) return;
-    if (!launched) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Telefone do motorista indisponível.')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Chat com motorista'), actions: [
-          IconButton(onPressed: _call, icon: const Icon(Icons.phone_outlined))
-        ]),
+        appBar: AppBar(title: const Text('Chat com motorista')),
         body: Column(children: [
           _Header(
               name: widget.driverName,
@@ -149,8 +177,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           controller: _scroll,
                           padding: const EdgeInsets.all(16),
                           itemCount: _messages.length,
-                          itemBuilder: (_, i) =>
-                              _Bubble(message: _messages[i]))),
+                          itemBuilder: (_, i) => _Bubble(
+                              key: ValueKey(_messages[i].id),
+                              message: _messages[i]))),
           _Input(
               controller: _input,
               sending: _sending || _chatClosed,
@@ -189,7 +218,7 @@ class _Header extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message});
+  const _Bubble({super.key, required this.message});
   final RideChatMessage message;
   @override
   Widget build(BuildContext context) => Align(

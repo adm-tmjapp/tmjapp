@@ -12,6 +12,7 @@ class AuthRemoteDataSource {
     required String phone,
     required String password,
     required String confirmPassword,
+    String? inviteCode,
   }) async {
     final response = await _authApi.registerPassenger(
       name: name,
@@ -19,6 +20,7 @@ class AuthRemoteDataSource {
       phone: phone,
       password: password,
       confirmPassword: confirmPassword,
+      inviteCode: inviteCode,
     );
 
     if (response.hasException) {

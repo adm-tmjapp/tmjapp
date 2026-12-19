@@ -4,9 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:tmjapp/features/friend_ride/data/datasources/friend_driver_remote_datasource.dart';
 import 'package:tmjapp/features/friend_ride/domain/entities/friend_driver.dart';
+import 'package:tmjapp/features/friend_ride/domain/services/friend_phone.dart';
 
 class FriendDriverSearchPage extends StatefulWidget {
-  const FriendDriverSearchPage({super.key});
+  const FriendDriverSearchPage({super.key, this.dataSource});
+
+  final FriendDriverRemoteDataSource? dataSource;
 
   @override
   State<FriendDriverSearchPage> createState() => _FriendDriverSearchPageState();
@@ -15,10 +18,26 @@ class FriendDriverSearchPage extends StatefulWidget {
 class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
   static const _pink = Color(0xFFC92D7A);
   final _phoneController = TextEditingController();
-  final _dataSource = FriendDriverRemoteDataSource();
+  late final _dataSource = widget.dataSource ?? FriendDriverRemoteDataSource();
   final _phoneMask = MaskTextInputFormatter(
     mask: '(##) #####-####',
     filter: {'#': RegExp(r'[0-9]')},
+  );
+  static final _normalizeCountryCode = TextInputFormatter.withFunction(
+    (previous, next) {
+      final text = next.text.trim();
+      final digits = text.replaceAll(RegExp(r'\D'), '');
+      if (!text.startsWith('+') && digits.length <= 11) return next;
+
+      // Normalize a complete pasted number before the national mask can
+      // truncate it. An 11-digit national number with DDD 55 stays intact.
+      final local = brazilianFriendPhone(text);
+      if (local == null || local.length != 11) return previous;
+      return TextEditingValue(
+        text: local,
+        selection: TextSelection.collapsed(offset: local.length),
+      );
+    },
   );
   FriendDriver? _driver;
   String? _error;
@@ -31,6 +50,7 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
   }
 
   Future<void> _search() async {
+    if (_isSearching) return;
     final phone = _phoneMask.getUnmaskedText();
     if (phone.length != 11) {
       setState(() => _error = 'Informe um telefone com DDD.');
@@ -114,8 +134,12 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
             const SizedBox(height: 28),
             TextField(
               controller: _phoneController,
+              readOnly: _isSearching,
               keyboardType: TextInputType.phone,
-              inputFormatters: <TextInputFormatter>[_phoneMask],
+              inputFormatters: <TextInputFormatter>[
+                _normalizeCountryCode,
+                _phoneMask,
+              ],
               onChanged: (_) => setState(() {
                 _driver = null;
                 _error = null;

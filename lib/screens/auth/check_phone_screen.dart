@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tmjapp/screens/auth/sign_up_screen.dart';
+import 'package:tmjapp/features/sign_up/presentation/pages/sign_up_page.dart';
 import 'package:tmjapp/screens/dashboard_screen.dart';
 import 'package:tmjapp/utils/colors.dart';
 import 'package:tmjapp/utils/custom_style.dart';
@@ -315,7 +315,7 @@ class _CheckPhoneSceenState extends State<CheckPhoneSceen> {
                 ),
                 onTap: () {
                   Navigator.of(context).push(
-                      MaterialPageRoute(builder: (context) => SignUpScreen()));
+                      MaterialPageRoute(builder: (context) => const SignUpPage()));
                 },
               ),
             ],
