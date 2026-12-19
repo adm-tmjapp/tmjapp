@@ -98,4 +98,46 @@ void main() {
         endpoints, List.filled(2, 'POST /api/v2/passenger/friend-ride/lookup'));
     expect(find.text('Motorista disponível'), findsOneWidget);
   });
+
+  testWidgets('normaliza colagem +55 e preserva DDD 55 e edição nacional',
+      (tester) async {
+    final submitted = <String>[];
+    final dataSource = source(MockClient((request) async {
+      submitted.add(jsonDecode(request.body)['phone'] as String);
+      return http.Response('{}', 404);
+    }));
+    await tester.pumpWidget(
+        MaterialApp(home: FriendDriverSearchPage(dataSource: dataSource)));
+    final field = find.byType(TextField);
+    String displayed() => tester.widget<TextField>(field).controller!.text;
+
+    await tester.enterText(field, '+55 (81) 90000-0000');
+    expect(displayed(), '(81) 90000-0000');
+    await tester.tap(find.text('Buscar motorista'));
+    await tester.pumpAndSettle();
+    expect(submitted, ['81900000000']);
+
+    await tester.enterText(field, '55911111111');
+    expect(displayed(), '(55) 91111-1111');
+    await tester.tap(find.text('Buscar motorista'));
+    await tester.pumpAndSettle();
+    expect(submitted, ['81900000000', '55911111111']);
+
+    await tester.showKeyboard(field);
+    tester.testTextInput.updateEditingValue(const TextEditingValue(
+      text: '(55) 91111-111',
+      selection: TextSelection.collapsed(offset: 14),
+    ));
+    await tester.pump();
+    expect(displayed(), '(55) 91111-111');
+    tester.testTextInput.updateEditingValue(const TextEditingValue(
+      text: '(55) 91111-1112',
+      selection: TextSelection.collapsed(offset: 15),
+    ));
+    await tester.pump();
+    expect(displayed(), '(55) 91111-1112');
+    await tester.tap(find.text('Buscar motorista'));
+    await tester.pumpAndSettle();
+    expect(submitted, ['81900000000', '55911111111', '55911111112']);
+  });
 }
