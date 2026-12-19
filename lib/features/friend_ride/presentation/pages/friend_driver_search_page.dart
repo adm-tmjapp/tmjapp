@@ -6,7 +6,9 @@ import 'package:tmjapp/features/friend_ride/data/datasources/friend_driver_remot
 import 'package:tmjapp/features/friend_ride/domain/entities/friend_driver.dart';
 
 class FriendDriverSearchPage extends StatefulWidget {
-  const FriendDriverSearchPage({super.key});
+  const FriendDriverSearchPage({super.key, this.dataSource});
+
+  final FriendDriverRemoteDataSource? dataSource;
 
   @override
   State<FriendDriverSearchPage> createState() => _FriendDriverSearchPageState();
@@ -15,7 +17,7 @@ class FriendDriverSearchPage extends StatefulWidget {
 class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
   static const _pink = Color(0xFFC92D7A);
   final _phoneController = TextEditingController();
-  final _dataSource = FriendDriverRemoteDataSource();
+  late final _dataSource = widget.dataSource ?? FriendDriverRemoteDataSource();
   final _phoneMask = MaskTextInputFormatter(
     mask: '(##) #####-####',
     filter: {'#': RegExp(r'[0-9]')},
@@ -31,6 +33,7 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
   }
 
   Future<void> _search() async {
+    if (_isSearching) return;
     final phone = _phoneMask.getUnmaskedText();
     if (phone.length != 11) {
       setState(() => _error = 'Informe um telefone com DDD.');
@@ -114,6 +117,7 @@ class _FriendDriverSearchPageState extends State<FriendDriverSearchPage> {
             const SizedBox(height: 28),
             TextField(
               controller: _phoneController,
+              readOnly: _isSearching,
               keyboardType: TextInputType.phone,
               inputFormatters: <TextInputFormatter>[_phoneMask],
               onChanged: (_) => setState(() {
