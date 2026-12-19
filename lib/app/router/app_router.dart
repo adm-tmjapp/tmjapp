@@ -51,6 +51,7 @@ class AppRoutes {
   static const chat = '/chat';
   static const termsOfService = '/legal/terms-of-service';
   static const privacyPolicy = '/legal/privacy-policy';
+  static const usagePolicy = '/legal/usage-policy';
 }
 
 class AppRouter {
@@ -98,6 +99,12 @@ class AppRouter {
           builder: (_) => const LegalDocumentPage(
             document: LegalDocument.terms,
           ),
+          settings: settings,
+        );
+      case AppRoutes.usagePolicy:
+        return MaterialPageRoute(
+          builder: (_) =>
+              const LegalDocumentPage(document: LegalDocument.usagePolicy),
           settings: settings,
         );
       case AppRoutes.privacyPolicy:

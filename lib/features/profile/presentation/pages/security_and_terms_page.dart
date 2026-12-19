@@ -156,6 +156,13 @@ class _SecurityAndTermsPageState extends State<SecurityAndTermsPage> {
                   ),
                   const _CustomDivider(),
                   _MenuTile(
+                    label: 'Política de Uso',
+                    icon: Icons.rule_outlined,
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.usagePolicy),
+                  ),
+                  const _CustomDivider(),
+                  _MenuTile(
                     label: 'Política de Privacidade',
                     icon: Icons.privacy_tip_outlined,
                     onTap: () => Navigator.of(context)
