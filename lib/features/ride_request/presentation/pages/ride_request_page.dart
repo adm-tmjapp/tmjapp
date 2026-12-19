@@ -1275,6 +1275,19 @@ class _RideRequestPageState extends State<RideRequestPage>
                                 friendDriverName: widget.args.friendDriverName,
                                 friendRide: widget.args.isFriendRide,
                               ),
+                              if (!state.isLoading &&
+                                  state.rideId == null &&
+                                  state.errorMessage ==
+                                      RideRequestRemoteDataSource
+                                          .unavailableMessage)
+                                Material(
+                                  color: Colors.white,
+                                  child: TextButton(
+                                    onPressed: _controller.initialize,
+                                    child: const Text(
+                                        'Tentar carregar opções novamente'),
+                                  ),
+                                ),
                               if (widget.args.isFriendRide && !state.isLoading)
                                 Material(
                                   color: Colors.white,
