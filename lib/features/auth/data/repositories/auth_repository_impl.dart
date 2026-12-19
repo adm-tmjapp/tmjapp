@@ -74,6 +74,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String phone,
     required String password,
     required String confirmPassword,
+    String? inviteCode,
   }) async {
     final session = await _remoteDataSource.signUp(
       name: name,
@@ -81,6 +82,7 @@ class AuthRepositoryImpl implements AuthRepository {
       phone: phone,
       password: password,
       confirmPassword: confirmPassword,
+      inviteCode: inviteCode,
     );
 
     await _localDataSource.saveSession(

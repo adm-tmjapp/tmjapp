@@ -6,7 +6,7 @@ import 'package:tmjapp/app/router/app_router.dart';
 import 'package:tmjapp/repository/auth_repository.dart';
 import 'package:tmjapp/repository/location_app.dart';
 import 'package:tmjapp/screens/auth/check_phone_screen.dart';
-import 'package:tmjapp/screens/auth/sign_up_screen.dart';
+import 'package:tmjapp/features/sign_up/presentation/pages/sign_up_page.dart';
 import 'package:tmjapp/utils/colors.dart';
 import 'package:tmjapp/utils/custom_style.dart';
 import 'package:tmjapp/utils/dimensions.dart';
@@ -203,7 +203,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
                 onTap: () {
                   Navigator.of(context).push(
-                      MaterialPageRoute(builder: (context) => SignUpScreen()));
+                      MaterialPageRoute(builder: (context) => const SignUpPage()));
                 },
               ),
             ],
