@@ -9,7 +9,7 @@ class AuthBrandHeader extends StatelessWidget {
     return Column(
       children: [
         Image.asset(
-          'assets/branding/app_icon_passenger.png',
+          'assets/branding/tmj_logo_correct.png',
           width: 112,
           height: 112,
           fit: BoxFit.contain,
