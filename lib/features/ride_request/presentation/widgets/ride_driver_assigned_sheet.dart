@@ -12,7 +12,6 @@ class RideDriverAssignedSheet extends StatelessWidget {
     required this.vehiclePlate,
     required this.vehicleSummary,
     this.verificationCode,
-    required this.onCall,
     required this.onChat,
     required this.onShare,
     required this.onCancel,
@@ -32,7 +31,6 @@ class RideDriverAssignedSheet extends StatelessWidget {
   final String? vehiclePlate;
   final String? vehicleSummary;
   final String? verificationCode;
-  final VoidCallback onCall;
   final VoidCallback onChat;
   final VoidCallback onShare;
   final Future<void> Function() onCancel;
@@ -256,15 +254,6 @@ class RideDriverAssignedSheet extends StatelessWidget {
                     label: 'Chat',
                     onTap: onChat,
                     isPrimary: false,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.phone_outlined,
-                    label: 'Ligar',
-                    onTap: onCall,
-                    isPrimary: true,
                   ),
                 ),
                 const SizedBox(width: 12),

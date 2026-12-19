@@ -148,7 +148,6 @@ class AppRouter {
             rideId: args?['rideId']?.toString(),
             driverName: args?['driverName']?.toString() ?? 'Motorista',
             driverRating: (args?['driverRating'] as num?)?.toDouble(),
-            driverPhone: args?['driverPhone']?.toString(),
             driverPhotoUrl: args?['driverPhotoUrl']?.toString(),
           ),
           settings: settings,
