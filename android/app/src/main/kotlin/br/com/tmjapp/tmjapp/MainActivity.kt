@@ -21,6 +21,18 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tmjapp/app_version")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "readVersion") {
+                    result.notImplemented()
+                } else {
+                    try {
+                        result.success(installedVersion())
+                    } catch (_: PackageManager.NameNotFoundException) {
+                        result.error("APP_VERSION_UNAVAILABLE", null, null)
+                    }
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -45,6 +57,21 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedVersion(): Map<String, String> {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            packageManager.getPackageInfo(packageName, 0)
+        }
+        val build = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+        return mapOf("version" to info.versionName.orEmpty(), "buildNumber" to build.toString())
     }
 
     private fun requestNotificationPermission() {
