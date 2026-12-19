@@ -53,6 +53,13 @@ class Authapi {
       Response response =
           await baseApi.post(Uri.parse("v2/auth/login"), body: body);
 
+      if (response.statusCode == 429) {
+        final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+        throw Exception(seconds != null && seconds > 0 && seconds <= 3600
+            ? 'Muitas tentativas. Aguarde ${seconds}s antes de tentar novamente.'
+            : 'Muitas tentativas. Aguarde antes de tentar novamente.');
+      }
+
       if (response.statusCode == 200) {
         final decodedBody = jsonDecode(response.body);
         final loginPayload = decodedBody is Map<String, dynamic>

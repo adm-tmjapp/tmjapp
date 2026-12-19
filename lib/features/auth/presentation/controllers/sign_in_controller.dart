@@ -77,6 +77,7 @@ class SignInController extends ChangeNotifier with DisposableChangeNotifier {
   }
 
   Future<void> signIn() async {
+    if (_state.isLoading) return;
     final identifier = _state.identifier.trim();
     if (identifier.isEmpty || _state.password.isEmpty) {
       _state = _state.copyWith(
@@ -132,6 +133,7 @@ class SignInController extends ChangeNotifier with DisposableChangeNotifier {
   }
 
   Future<void> signInWithBiometrics() async {
+    if (_state.isLoading) return;
     _state = _state.copyWith(
       isLoading: true,
       clearError: true,
